@@ -1,0 +1,1441 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Trackbench</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="generator" content="ui-spec-artifact 1">
+<script>/* the reader's own choice of theme, before anything is painted */
+try { const t = localStorage.getItem("spec-theme"); if (t === "light" || t === "dark") document.documentElement.dataset.theme = t; } catch (e) {}
+</script>
+
+<!-- The product's own tokens, and nothing else. This block is the single source: the product's theme is held
+     equal to it by a test (`spec.py export tokens` writes it as JSON), so a colour in a mockup is the colour
+     the program draws. A product with two themes gives each a rule: `.app{…}` and `.app.light{…}`. -->
+<style id="product-tokens">
+.app{
+  --c-bg:#1C2023; --c-bg2:#242A2E; --c-bg3:#2F373C; --c-sunk:#14181A; --c-line:#0A0C0D;
+  --c-ink:#DDE2E5; --c-ink2:#9DA7AE; --c-ink3:#6D777E;
+  --c-accent:#4FA3B1; --c-on-accent:#0C1113; --c-warn:#E0776B; --c-good:#5FBE86;
+  --c-font:"Segoe UI Variable Text","Segoe UI",system-ui,-apple-system,"Helvetica Neue",Arial,sans-serif;
+  --c-mono:"Cascadia Mono","Cascadia Code","SF Mono",Consolas,ui-monospace,monospace;
+}
+</style>
+
+<style>
+/* ── the document's own tokens: the page around the mockups ─────────────────────────────────────────
+   Light is the bare :root; dark redefines the tokens twice, for a dark system and for a host that stamps
+   data-theme. Nothing below names a colour except through a token. */
+:root{
+  --paper:#F3F4F1; --panel:#FCFCFA; --sunk:#E8EAE5;
+  --ink:#181B19; --ink2:#4F5751; --ink3:#727A74;
+  --rule:#D2D7D0; --rule2:#E2E5DF;
+  --accent:#1C5D66; --on-accent:#FFFFFF; --warn:#B03F2E; --good:#25774A;
+  /* status. Built is the quiet one on purpose: what is done recedes and what remains stands out. */
+  --st-built:#636D65; --st-partial:#7D4E95; --st-ready:#25774A; --st-small:#1B6F86; --st-big:#9A5F0C;
+  --st-external:#666A24; --st-decision:#4855A8; --st-research:#B03F2E; --st-cut:#8A908B;
+  --display:"Iowan Old Style","Palatino Linotype",Palatino,"Book Antiqua",Georgia,serif;
+  --body:"Segoe UI Variable Text","Segoe UI",system-ui,-apple-system,"Helvetica Neue",Arial,sans-serif;
+  --mono:"Cascadia Mono","Cascadia Code","SF Mono",Consolas,"Liberation Mono",ui-monospace,monospace;
+}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){
+  --paper:#111413; --panel:#181C1A; --sunk:#1F2422;
+  --ink:#E6E9E4; --ink2:#A0A8A1; --ink3:#7A827C;
+  --rule:#2C322F; --rule2:#232927;
+  --accent:#6FB8C2; --on-accent:#0E1211; --warn:#E6836F; --good:#63C08B;
+  --st-built:#8C968E; --st-partial:#BF94D6; --st-ready:#63C08B; --st-small:#62B5CC; --st-big:#D9A44E;
+  --st-external:#B9BE6A; --st-decision:#94A0EA; --st-research:#E6836F; --st-cut:#6F7772;
+}}
+:root[data-theme="dark"]{
+  --paper:#111413; --panel:#181C1A; --sunk:#1F2422;
+  --ink:#E6E9E4; --ink2:#A0A8A1; --ink3:#7A827C;
+  --rule:#2C322F; --rule2:#232927;
+  --accent:#6FB8C2; --on-accent:#0E1211; --warn:#E6836F; --good:#63C08B;
+  --st-built:#8C968E; --st-partial:#BF94D6; --st-ready:#63C08B; --st-small:#62B5CC; --st-big:#D9A44E;
+  --st-external:#B9BE6A; --st-decision:#94A0EA; --st-research:#E6836F; --st-cut:#6F7772;
+}
+
+*{box-sizing:border-box}
+[hidden]{display:none!important}
+html{scroll-behavior:smooth;scroll-padding-top:12px}
+@media(prefers-reduced-motion:reduce){html{scroll-behavior:auto}}
+body{margin:0;background:var(--paper);color:var(--ink);font:15px/1.6 var(--body);-webkit-font-smoothing:antialiased}
+/* Every icon is a <use> of a 24x24 <symbol>; charts and drawings are not. Declared before the component
+   rules and at equal specificity, so each of them still wins: this only catches an icon nobody sized. */
+svg:has(>use){width:14px;height:14px;flex:none;display:inline-block;vertical-align:-2px}
+
+/* ── shell ──────────────────────────────────────────────────────────────────────────────────────── */
+.shell{display:grid;grid-template-columns:236px minmax(0,1fr)}
+nav.rail{position:sticky;top:0;align-self:start;height:100vh;overflow-y:auto;padding:24px 16px 32px;
+  border-right:1px solid var(--rule);background:var(--panel)}
+.rail .brand{font:600 17px/1.25 var(--display);margin:0 0 2px}
+.rail .brandsub{font-size:11px;color:var(--ink3);letter-spacing:.05em;text-transform:uppercase}
+.rail .meter{margin:16px 0 4px;font-size:12px;color:var(--ink2);display:grid;gap:6px}
+.rail .meter b{font:600 13px var(--mono);color:var(--ink);font-variant-numeric:tabular-nums}
+.rail h4{font-size:10px;letter-spacing:.11em;text-transform:uppercase;color:var(--ink3);margin:18px 0 5px;font-weight:600}
+.rail a{display:flex;gap:8px;align-items:baseline;text-decoration:none;color:var(--ink2);padding:3px 6px;
+  margin:0 -6px;border-radius:4px;font-size:13px}
+.rail a:hover{color:var(--accent)}
+.rail a.here{background:var(--sunk);color:var(--ink)}
+.rail a svg{align-self:center;opacity:.75}
+.rail a.here svg,.rail a:hover svg{opacity:1}
+.rail a .n{margin-left:auto;font:11px var(--mono);color:var(--ink3);font-variant-numeric:tabular-nums}
+.rail .tools{margin-top:20px;display:grid;gap:6px}
+button.tool{display:flex;gap:8px;align-items:center;padding:5px 9px;width:100%;border:1px solid var(--rule);
+  border-radius:4px;background:transparent;color:var(--ink2);font:12px var(--body);cursor:pointer;text-align:left}
+button.tool:hover{color:var(--accent);border-color:var(--accent)}
+button.tool:disabled{color:var(--ink3);border-style:dashed;cursor:default}
+button.tool[aria-pressed="true"]{background:var(--sunk);color:var(--ink);border-color:var(--ink3)}
+:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+main{padding:36px 40px 120px;max-width:1240px;min-width:0}
+@media(max-width:1000px){.shell{grid-template-columns:minmax(0,1fr)}
+  nav.rail{position:static;height:auto;border-right:0;border-bottom:1px solid var(--rule)}}
+@media(max-width:700px){main{padding:24px 16px 80px}}
+
+/* ── prose ──────────────────────────────────────────────────────────────────────────────────────── */
+h1{font:600 38px/1.1 var(--display);margin:0 0 10px;text-wrap:balance}
+h2{font:600 26px/1.2 var(--display);margin:0 0 6px;text-wrap:balance}
+main>section{padding-top:24px;margin-top:54px;border-top:1px solid var(--rule)}
+main>section:first-of-type{border-top:0;margin-top:26px;padding-top:0}
+h3{font-size:16.5px;margin:30px 0 6px;font-weight:600;text-wrap:balance}
+h4{font-size:13px;margin:22px 0 6px;font-weight:600;color:var(--ink2)}
+p{margin:0 0 13px;max-width:72ch}
+ul,ol{max-width:72ch;padding-left:20px;margin:0 0 13px}
+li{margin-bottom:5px}
+a{color:var(--accent)}
+code{font-family:var(--mono);font-size:.87em;background:var(--sunk);padding:1px 5px;border-radius:3px}
+kbd,.kbd{font:11px var(--mono);border:1px solid var(--rule);border-bottom-width:2px;border-radius:4px;padding:1px 5px;
+  background:var(--panel);color:var(--ink2);white-space:nowrap}
+.lede{font-size:17px;line-height:1.55;color:var(--ink2);max-width:68ch}
+.meta{font:11px var(--mono);color:var(--ink3);margin-top:14px;display:flex;flex-wrap:wrap;gap:4px 18px}
+.quiet{color:var(--ink3)}
+blockquote{margin:18px 0;padding:12px 17px;border-left:2px solid var(--accent);background:var(--panel);color:var(--ink2);
+  max-width:72ch;border-radius:0 4px 4px 0}
+blockquote p:last-child{margin-bottom:0}
+blockquote strong{color:var(--ink)}
+.tw{overflow-x:auto;margin:14px 0 20px}
+table{border-collapse:collapse;width:100%;font-size:13px;min-width:460px}
+th,td{text-align:left;padding:7px 12px 7px 0;border-bottom:1px solid var(--rule2);vertical-align:top}
+th{font-size:10px;letter-spacing:.09em;text-transform:uppercase;color:var(--ink3);font-weight:600;border-bottom:1px solid var(--rule)}
+td.num,th.num{text-align:right;font-family:var(--mono);font-variant-numeric:tabular-nums;padding-right:20px}
+.cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(232px,1fr));gap:13px;margin:15px 0 20px}
+.card{background:var(--panel);border:1px solid var(--rule);border-radius:6px;padding:12px 14px}
+.card h5{margin:0 0 5px;font-size:13px;font-weight:600}
+.card p{font-size:12.5px;color:var(--ink2);margin:0}
+figure.mock{margin:20px 0 24px}
+figcaption{font-size:12.5px;color:var(--ink3);margin-top:9px;max-width:80ch}
+figcaption b{color:var(--ink2);font-weight:600}
+pre.code{font:12.5px/1.55 var(--mono);background:var(--panel);color:var(--ink);border:1px solid var(--rule);border-radius:6px;
+  padding:12px 15px;margin:14px 0 18px;max-width:100ch;overflow-x:auto;tab-size:4}
+pre.code code{background:none;padding:0;font-size:inherit}
+/* The chain a gesture travels: numbered because the order is the content. */
+ol.flow{list-style:none;padding:0;margin:16px 0 20px;max-width:none;counter-reset:step;display:grid;
+  grid-template-columns:repeat(auto-fit,minmax(124px,1fr));gap:8px}
+ol.flow li{counter-increment:step;margin:0;background:var(--panel);border:1px solid var(--rule);border-radius:6px;
+  padding:9px 11px 10px;font-size:12px;line-height:1.45;color:var(--ink2)}
+ol.flow li::before{content:counter(step);display:block;font:10.5px var(--mono);color:var(--ink3);margin-bottom:2px}
+ol.flow li b{display:block;color:var(--ink);font-size:13px;margin-bottom:3px}
+
+/* ── status: one vocabulary, used for status and for nothing else ───────────────────────────────── */
+[data-b="built"]{--c:var(--st-built)} [data-b="partial"]{--c:var(--st-partial)} [data-b="ready"]{--c:var(--st-ready)}
+[data-b="wait-small"]{--c:var(--st-small)} [data-b="wait-substantial"]{--c:var(--st-big)}
+[data-b="wait-external"]{--c:var(--st-external)} [data-b="wait-decision"]{--c:var(--st-decision)}
+[data-b="wait-research"]{--c:var(--st-research)} [data-b="cut"]{--c:var(--st-cut)}
+.st{display:inline-flex;align-items:center;gap:5px;font:600 10px/1 var(--body);letter-spacing:.04em;text-transform:uppercase;
+  padding:4px 8px;border-radius:20px;white-space:nowrap;color:var(--c);background:color-mix(in srgb,var(--c) 13%,transparent)}
+.st .dot{width:6px;height:6px;border-radius:50%;background:currentColor;flex:none;position:relative;overflow:hidden}
+.st[data-b="cut"]{text-decoration:line-through}
+.bar{display:flex;gap:1px;height:10px;border-radius:5px;overflow:hidden;background:var(--sunk)}
+.bar i{background:var(--c);min-width:2px}
+.bar.thin{height:6px;border-radius:3px}
+.legend{display:flex;flex-wrap:wrap;gap:8px 20px;margin:12px 0 16px;font-size:12.5px;color:var(--ink2)}
+.legend div{display:flex;gap:8px;align-items:center}
+
+/* ── where it stands ────────────────────────────────────────────────────────────────────────────── */
+.stand{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.15fr);gap:20px 40px;margin:18px 0 8px;align-items:start}
+@media(max-width:860px){.stand{grid-template-columns:minmax(0,1fr)}}
+.stand .fig{font:600 44px/1 var(--display)}
+.stand .fig small{font:400 15px var(--body);color:var(--ink2);margin-left:10px}
+.stand .bar{margin:14px 0 10px}
+.tally{display:flex;flex-wrap:wrap;gap:6px 14px;font-size:12.5px;color:var(--ink2)}
+.tally b{font:600 12.5px var(--mono);color:var(--ink);font-variant-numeric:tabular-nums;margin-right:5px}
+.areas{display:grid;gap:7px;font-size:13px}
+.areas a{display:grid;grid-template-columns:minmax(0,11em) minmax(60px,1fr) 4.5em;gap:12px;align-items:center;
+  text-decoration:none;color:var(--ink2)}
+.areas a:hover{color:var(--accent)}
+.areas .n{font:12px var(--mono);text-align:right;font-variant-numeric:tabular-nums;color:var(--ink3)}
+.stamp{font:11px var(--mono);color:var(--ink3);margin-top:14px;display:flex;flex-wrap:wrap;gap:4px 18px}
+.stamp .late{color:var(--warn)}
+.empty{padding:14px 16px;border:1px dashed var(--rule);border-radius:6px;color:var(--ink3);font-size:13px;max-width:72ch}
+
+/* ── the inventory ──────────────────────────────────────────────────────────────────────────────── */
+.filters{display:flex;flex-wrap:wrap;gap:8px 10px;align-items:center;margin:14px 0 10px}
+.filters input[type=search],.filters select{font:13px var(--body);color:var(--ink);background:var(--panel);
+  border:1px solid var(--rule);border-radius:4px;padding:5px 9px;min-width:0}
+.filters input[type=search]{flex:1 1 200px;max-width:320px}
+.chip{font:600 10px/1 var(--body);letter-spacing:.04em;text-transform:uppercase;padding:5px 9px;border-radius:20px;
+  border:1px solid color-mix(in srgb,var(--c) 45%,transparent);background:transparent;color:var(--c);cursor:pointer}
+.chip[aria-pressed="true"]{background:var(--c);color:var(--paper);border-color:var(--c)}
+.chip .n{font-family:var(--mono);margin-left:6px;opacity:.8}
+.count{font:11px var(--mono);color:var(--ink3);margin-left:auto}
+table.inv td:first-child{white-space:nowrap;color:var(--ink3);font-size:12px}
+table.inv tr.item{cursor:pointer}
+table.inv tr.item:hover td{background:color-mix(in srgb,var(--sunk) 55%,transparent)}
+table.inv tr.item td.t{font-weight:600}
+table.inv tr.item td.why{color:var(--ink2);font-size:12.5px}
+table.inv tr.item td.why .st{margin-right:8px}
+table.inv tr.group td{font-size:10px;letter-spacing:.09em;text-transform:uppercase;color:var(--ink3);font-weight:600;
+  padding-top:18px;border-bottom:1px solid var(--rule)}
+table.inv tr.more td{background:var(--panel);padding:12px 16px 14px}
+table.inv tr.flash td{animation:flash 1.6s ease-out}
+@keyframes flash{from{background:color-mix(in srgb,var(--accent) 22%,transparent)}}
+@media(prefers-reduced-motion:reduce){table.inv tr.flash td{animation:none}}
+dl.facts{display:grid;grid-template-columns:8.5em minmax(0,1fr);gap:5px 14px;margin:0;font-size:13px;max-width:92ch}
+dl.facts dt{color:var(--ink3);font-size:10px;letter-spacing:.09em;text-transform:uppercase;font-weight:600;padding-top:3px}
+dl.facts dd{margin:0;color:var(--ink2)}
+dl.facts dd ul{margin:0;padding-left:16px}
+dl.facts dd .none{color:var(--warn)}
+ul.ilist{list-style:none;padding:0;max-width:none;display:grid;gap:5px;font-size:13px}
+ul.ilist li{display:grid;grid-template-columns:10.5em minmax(0,1fr);gap:10px;align-items:baseline;margin:0}
+ul.ilist li>.st{justify-self:start}
+ul.ilist a{color:var(--ink);text-decoration:none;font-weight:600}
+ul.ilist a:hover{color:var(--accent)}
+ul.ilist .why{color:var(--ink3);font-weight:400}
+
+/* ── roadmap and history ────────────────────────────────────────────────────────────────────────── */
+.work{border:1px solid var(--rule);border-radius:6px;background:var(--panel);padding:11px 14px;margin:0 0 10px;max-width:92ch}
+.work h5{margin:0 0 4px;font-size:13.5px;display:flex;gap:10px;align-items:center;flex-wrap:wrap}
+.work p{font-size:12.5px;color:var(--ink2);margin:0 0 6px;max-width:none}
+.work .unb{font-size:12.5px;color:var(--ink2)}
+.work .unb a{color:var(--ink);text-decoration:none;border-bottom:1px solid var(--rule)}
+.chart{margin:14px 0 6px;max-width:860px}
+.chart svg{display:block;width:100%;height:auto;overflow:visible}
+.chart .grid{stroke:var(--rule2);stroke-width:1}
+.chart .scope{fill:none;stroke:var(--ink3);stroke-width:1.5;stroke-dasharray:4 3}
+.chart .part{fill:none;stroke:var(--st-partial);stroke-width:1.2}
+.chart .done{fill:none;stroke:var(--accent);stroke-width:2.2}
+.chart .fill{fill:color-mix(in srgb,var(--accent) 12%,transparent);stroke:none}
+.chart text{font:10px var(--mono);fill:var(--ink3)}
+.chart circle{fill:var(--accent)}
+.keyline{display:inline-block;width:18px;height:0;border-top:2px solid var(--accent);vertical-align:middle;margin-right:6px}
+.keyline.scope{border-top:1.5px dashed var(--ink3)} .keyline.part{border-top-color:var(--st-partial)}
+details.rev{border-bottom:1px solid var(--rule2);max-width:92ch}
+details.rev>summary{cursor:pointer;list-style:none;display:grid;grid-template-columns:6.4em 5.2em minmax(0,1fr) auto;gap:10px;
+  padding:6px 0;font-size:13px;align-items:baseline}
+details.rev>summary::-webkit-details-marker{display:none}
+details.rev .d,details.rev .h{font:11.5px var(--mono);color:var(--ink3)}
+details.rev .delta{font:11.5px var(--mono);color:var(--ink2);white-space:nowrap}
+details.rev ul{font-size:12.5px;color:var(--ink2);margin:2px 0 10px 11.6em;padding-left:16px}
+@media(max-width:700px){details.rev>summary{grid-template-columns:6.4em minmax(0,1fr)}details.rev ul{margin-left:0}}
+
+/* ── an item's card, beside whatever was clicked ────────────────────────────────────────────────── */
+#card{position:fixed;right:18px;bottom:18px;width:min(400px,calc(100vw - 36px));max-height:min(70vh,560px);overflow:auto;
+  z-index:70;background:var(--panel);border:1px solid var(--rule);border-radius:8px;box-shadow:0 12px 36px #0000003d;
+  padding:14px 16px 16px;display:none}
+#card.on{display:block}
+#card h5{margin:0 26px 8px 0;font-size:14.5px;line-height:1.35}
+#card .x{position:absolute;top:8px;right:8px;width:26px;height:26px;border:0;border-radius:4px;background:transparent;
+  color:var(--ink3);font-size:15px;cursor:pointer}
+#card .x:hover{background:var(--sunk);color:var(--ink)}
+#card dl.facts{grid-template-columns:6.5em minmax(0,1fr);font-size:12.5px}
+#card .go{display:flex;gap:14px;margin-top:10px;font-size:12.5px}
+
+/* ── tooltips: every icon carries its words, on hover and on focus ──────────────────────────────── */
+[data-tip]{cursor:default}
+.tip{position:fixed;left:0;top:0;z-index:80;display:none;pointer-events:none;max-width:min(320px,calc(100vw - 16px));
+  background:#0B0E10;color:#E7EAEC;border:1px solid #000;border-radius:4px;padding:5px 9px;
+  font:400 11px/1.45 var(--body);box-shadow:0 4px 14px #000a}
+.tip.on{display:block}
+.tip kbd{font:10px var(--mono);color:#E7EAEC;background:#FFFFFF1A;border:1px solid #FFFFFF24;border-bottom-width:2px;
+  border-radius:3px;padding:0 4px;margin-left:7px;white-space:nowrap}
+.tip small{display:block;margin-top:3px;color:#A9B3B9;font-size:10.5px}
+
+/* ── long prose, folded: the summary is the first sentence, and the script adds how long it is ───── */
+details.fold{margin:4px 0 20px;max-width:80ch}
+details.fold.wide{max-width:none}
+details.fold>summary{cursor:pointer;list-style:none;display:flex;align-items:baseline;gap:10px;padding:9px 13px;
+  border:1px solid var(--rule);border-radius:5px;background:var(--panel);color:var(--ink2);font-size:13.5px;line-height:1.45}
+details.fold>summary::-webkit-details-marker{display:none}
+details.fold>summary::before{content:"";flex:none;align-self:center;width:6px;height:6px;margin:0 2px 0 1px;
+  border-right:1.5px solid var(--ink3);border-bottom:1.5px solid var(--ink3);transform:rotate(-45deg)}
+details.fold[open]>summary::before{transform:rotate(45deg)}
+details.fold>summary:hover{border-color:var(--accent)}
+details.fold[open]>summary{margin-bottom:14px;background:transparent}
+.fold-size{margin-left:auto;padding-left:12px;flex:none;font:11px var(--mono);color:var(--ink3);white-space:nowrap}
+
+/* ── brighter than white ────────────────────────────────────────────────────────────────────────────
+   On a display in HDR, in a browser that reads gain maps, a few things are lit past the page's white: a
+   fill, a word, a line of a chart. Each swatch is a 16-pixel JPEG of one colour with a gain map, made by
+   scripts/hdr_swatch.py; anything else draws it as the plain colour, and none of these rules applies
+   until the script has found the display can show it, the page is in its dark theme (on light paper a thing
+   brighter than the page is harder to read, not easier) and the reader has not turned it off.
+     class="hdr"        a fill, or inside an <svg> a stroke or a fill: lit with the accent
+     class="hdr-text"   a word on one line, lit white-hot: a figure, never a sentence. The page's own H1 and H2
+                        are lit without it, in pure white at ten times; badges at ten, but built
+     data-hdr="good"    another swatch for either: good, warn or white
+   Inside a mockup the light is the product's own, --c-hdr. Keep it to what should draw the eye first.
+   The boosts were read off a 1000-nit display with white at 200: white at four times is the peak, and a colour
+   wants six times to reach twice the page's white, since a saturated colour has less light to multiply. */
+:root{
+  --hdr-accent:url("data:image/jpeg;base64,/9j/4AAQSkZJRgABAQAAAQABAAD/4QLDaHR0cDovL25zLmFkb2JlLmNvbS94YXAvMS4wLwA8eDp4bXBtZXRhIHhtbG5zOng9ImFkb2JlOm5zOm1ldGEvIiB4OnhtcHRrPSJBZG9iZSBYTVAgQ29yZSA1LjEuMiI+PHJkZjpSREYgeG1sbnM6cmRmPSJodHRwOi8vd3d3LnczLm9yZy8xOTk5LzAyLzIyLXJkZi1zeW50YXgtbnMjIj48cmRmOkRlc2NyaXB0aW9uIHhtbG5zOkNvbnRhaW5lcj0iaHR0cDovL25zLmdvb2dsZS5jb20vcGhvdG9zLzEuMC9jb250YWluZXIvIiB4bWxuczpJdGVtPSJodHRwOi8vbnMuZ29vZ2xlLmNvbS9waG90b3MvMS4wL2NvbnRhaW5lci9pdGVtLyIgeG1sbnM6aGRyZ209Imh0dHA6Ly9ucy5hZG9iZS5jb20vaGRyLWdhaW4tbWFwLzEuMC8iIGhkcmdtOlZlcnNpb249IjEuMCI+PENvbnRhaW5lcjpEaXJlY3Rvcnk+PHJkZjpTZXE+PHJkZjpsaSByZGY6cGFyc2VUeXBlPSJSZXNvdXJjZSI+PENvbnRhaW5lcjpJdGVtIEl0ZW06U2VtYW50aWM9IlByaW1hcnkiIEl0ZW06TWltZT0iaW1hZ2UvanBlZyIvPjwvcmRmOmxpPjxyZGY6bGkgcmRmOnBhcnNlVHlwZT0iUmVzb3VyY2UiPjxDb250YWluZXI6SXRlbSBJdGVtOlNlbWFudGljPSJHYWluTWFwIiBJdGVtOk1pbWU9ImltYWdlL2pwZWciIEl0ZW06TGVuZ3RoPSI5MTIiLz48L3JkZjpsaT48L3JkZjpTZXE+PC9Db250YWluZXI6RGlyZWN0b3J5PjwvcmRmOkRlc2NyaXB0aW9uPjwvcmRmOlJERj48L3g6eG1wbWV0YT4K/+IAInVybjppc286c3RkOmlzbzp0czoyMTQ5NjotMQAAAAAA/9sAQwABAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEB/8AAEQgAEAAQAwERAAIRAAMRAP/EAB8AAAEFAQEBAQEBAAAAAAAAAAABAgMEBQYHCAkKC//EALUQAAIBAwMCBAMFBQQEAAABfQECAwAEEQUSITFBBhNRYQcicRQygZGhCCNCscEVUtHwJDNicoIJChYXGBkaJSYnKCkqNDU2Nzg5OkNERUZHSElKU1RVVldYWVpjZGVmZ2hpanN0dXZ3eHl6g4SFhoeIiYqSk5SVlpeYmZqio6Slpqeoqaqys7S1tre4ubrCw8TFxsfIycrS09TV1tfY2drh4uPk5ebn6Onq8fLz9PX29/j5+v/iAFhNUEYATU0AKgAAAAgAA7AAAAcAAAAEMDEwMLABAAQAAAABAAAAArACAAcAAAAgAAAAMgAAAAAAAwAAAAAEpQAAAAAAAAAAAAAAAAAAA5AAAABwAAAAAP/aAAwDAQACAAMAAD8A/SivsCvxHooooooooor/2f/Y/+EB4mh0dHA6Ly9ucy5hZG9iZS5jb20veGFwLzEuMC8APHg6eG1wbWV0YSB4bWxuczp4PSJhZG9iZTpuczptZXRhLyIgeDp4bXB0az0iQWRvYmUgWE1QIENvcmUgNS4xLjIiPjxyZGY6UkRGIHhtbG5zOnJkZj0iaHR0cDovL3d3dy53My5vcmcvMTk5OS8wMi8yMi1yZGYtc3ludGF4LW5zIyI+PHJkZjpEZXNjcmlwdGlvbiByZGY6YWJvdXQ9IiIgeG1sbnM6aGRyZ209Imh0dHA6Ly9ucy5hZG9iZS5jb20vaGRyLWdhaW4tbWFwLzEuMC8iIGhkcmdtOlZlcnNpb249IjEuMCIgaGRyZ206R2Fpbk1hcE1pbj0iMCIgaGRyZ206R2Fpbk1hcE1heD0iMi41ODQ5NiIgaGRyZ206R2FtbWE9IjEiIGhkcmdtOk9mZnNldFNEUj0iMCIgaGRyZ206T2Zmc2V0SERSPSIwIiBoZHJnbTpIRFJDYXBhY2l0eU1pbj0iMCIgaGRyZ206SERSQ2FwYWNpdHlNYXg9IjIuNTg0OTYiIGhkcmdtOkJhc2VSZW5kaXRpb25Jc0hEUj0iRmFsc2UiLz48L3JkZjpSREY+PC94OnhtcG1ldGE+Cv/iAFt1cm46aXNvOnN0ZDppc286dHM6MjE0OTY6LTEAAAAAAEAAAAAAAAAAAQClcAcAQAAAAAAAAAAAAAEApXAHAEAAAAAAAAEAAAABAAAAAAAAAAEAAAAAAAAAAf/gABBKRklGAAEBAAABAAEAAP/bAEMAAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAf/AAAsIABAAEAEBEQD/xAAfAAABBQEBAQEBAQAAAAAAAAAAAQIDBAUGBwgJCgv/xAC1EAACAQMDAgQDBQUEBAAAAX0BAgMABBEFEiExQQYTUWEHInEUMoGRoQgjQrHBFVLR8CQzYnKCCQoWFxgZGiUmJygpKjQ1Njc4OTpDREVGR0hJSlNUVVZXWFlaY2RlZmdoaWpzdHV2d3h5eoOEhYaHiImKkpOUlZaXmJmaoqOkpaanqKmqsrO0tba3uLm6wsPExcbHyMnK0tPU1dbX2Nna4eLj5OXm5+jp6vHy8/T19vf4+fr/2gAIAQEAAD8A/v4ooor/2Q==");
+  --hdr-good:url("data:image/jpeg;base64,/9j/4AAQSkZJRgABAQAAAQABAAD/4QLDaHR0cDovL25zLmFkb2JlLmNvbS94YXAvMS4wLwA8eDp4bXBtZXRhIHhtbG5zOng9ImFkb2JlOm5zOm1ldGEvIiB4OnhtcHRrPSJBZG9iZSBYTVAgQ29yZSA1LjEuMiI+PHJkZjpSREYgeG1sbnM6cmRmPSJodHRwOi8vd3d3LnczLm9yZy8xOTk5LzAyLzIyLXJkZi1zeW50YXgtbnMjIj48cmRmOkRlc2NyaXB0aW9uIHhtbG5zOkNvbnRhaW5lcj0iaHR0cDovL25zLmdvb2dsZS5jb20vcGhvdG9zLzEuMC9jb250YWluZXIvIiB4bWxuczpJdGVtPSJodHRwOi8vbnMuZ29vZ2xlLmNvbS9waG90b3MvMS4wL2NvbnRhaW5lci9pdGVtLyIgeG1sbnM6aGRyZ209Imh0dHA6Ly9ucy5hZG9iZS5jb20vaGRyLWdhaW4tbWFwLzEuMC8iIGhkcmdtOlZlcnNpb249IjEuMCI+PENvbnRhaW5lcjpEaXJlY3Rvcnk+PHJkZjpTZXE+PHJkZjpsaSByZGY6cGFyc2VUeXBlPSJSZXNvdXJjZSI+PENvbnRhaW5lcjpJdGVtIEl0ZW06U2VtYW50aWM9IlByaW1hcnkiIEl0ZW06TWltZT0iaW1hZ2UvanBlZyIvPjwvcmRmOmxpPjxyZGY6bGkgcmRmOnBhcnNlVHlwZT0iUmVzb3VyY2UiPjxDb250YWluZXI6SXRlbSBJdGVtOlNlbWFudGljPSJHYWluTWFwIiBJdGVtOk1pbWU9ImltYWdlL2pwZWciIEl0ZW06TGVuZ3RoPSI5MTIiLz48L3JkZjpsaT48L3JkZjpTZXE+PC9Db250YWluZXI6RGlyZWN0b3J5PjwvcmRmOkRlc2NyaXB0aW9uPjwvcmRmOlJERj48L3g6eG1wbWV0YT4K/+IAInVybjppc286c3RkOmlzbzp0czoyMTQ5NjotMQAAAAAA/9sAQwABAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEB/8AAEQgAEAAQAwERAAIRAAMRAP/EAB8AAAEFAQEBAQEBAAAAAAAAAAABAgMEBQYHCAkKC//EALUQAAIBAwMCBAMFBQQEAAABfQECAwAEEQUSITFBBhNRYQcicRQygZGhCCNCscEVUtHwJDNicoIJChYXGBkaJSYnKCkqNDU2Nzg5OkNERUZHSElKU1RVVldYWVpjZGVmZ2hpanN0dXZ3eHl6g4SFhoeIiYqSk5SVlpeYmZqio6Slpqeoqaqys7S1tre4ubrCw8TFxsfIycrS09TV1tfY2drh4uPk5ebn6Onq8fLz9PX29/j5+v/iAFhNUEYATU0AKgAAAAgAA7AAAAcAAAAEMDEwMLABAAQAAAABAAAAArACAAcAAAAgAAAAMgAAAAAAAwAAAAAEpQAAAAAAAAAAAAAAAAAAA5AAAABwAAAAAP/aAAwDAQACAAMAAD8A/TivF6/Geiiiiiiiiiv/2f/Y/+EB4mh0dHA6Ly9ucy5hZG9iZS5jb20veGFwLzEuMC8APHg6eG1wbWV0YSB4bWxuczp4PSJhZG9iZTpuczptZXRhLyIgeDp4bXB0az0iQWRvYmUgWE1QIENvcmUgNS4xLjIiPjxyZGY6UkRGIHhtbG5zOnJkZj0iaHR0cDovL3d3dy53My5vcmcvMTk5OS8wMi8yMi1yZGYtc3ludGF4LW5zIyI+PHJkZjpEZXNjcmlwdGlvbiByZGY6YWJvdXQ9IiIgeG1sbnM6aGRyZ209Imh0dHA6Ly9ucy5hZG9iZS5jb20vaGRyLWdhaW4tbWFwLzEuMC8iIGhkcmdtOlZlcnNpb249IjEuMCIgaGRyZ206R2Fpbk1hcE1pbj0iMCIgaGRyZ206R2Fpbk1hcE1heD0iMi41ODQ5NiIgaGRyZ206R2FtbWE9IjEiIGhkcmdtOk9mZnNldFNEUj0iMCIgaGRyZ206T2Zmc2V0SERSPSIwIiBoZHJnbTpIRFJDYXBhY2l0eU1pbj0iMCIgaGRyZ206SERSQ2FwYWNpdHlNYXg9IjIuNTg0OTYiIGhkcmdtOkJhc2VSZW5kaXRpb25Jc0hEUj0iRmFsc2UiLz48L3JkZjpSREY+PC94OnhtcG1ldGE+Cv/iAFt1cm46aXNvOnN0ZDppc286dHM6MjE0OTY6LTEAAAAAAEAAAAAAAAAAAQClcAcAQAAAAAAAAAAAAAEApXAHAEAAAAAAAAEAAAABAAAAAAAAAAEAAAAAAAAAAf/gABBKRklGAAEBAAABAAEAAP/bAEMAAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAf/AAAsIABAAEAEBEQD/xAAfAAABBQEBAQEBAQAAAAAAAAAAAQIDBAUGBwgJCgv/xAC1EAACAQMDAgQDBQUEBAAAAX0BAgMABBEFEiExQQYTUWEHInEUMoGRoQgjQrHBFVLR8CQzYnKCCQoWFxgZGiUmJygpKjQ1Njc4OTpDREVGR0hJSlNUVVZXWFlaY2RlZmdoaWpzdHV2d3h5eoOEhYaHiImKkpOUlZaXmJmaoqOkpaanqKmqsrO0tba3uLm6wsPExcbHyMnK0tPU1dbX2Nna4eLj5OXm5+jp6vHy8/T19vf4+fr/2gAIAQEAAD8A/v4ooor/2Q==");
+  --hdr-warn:url("data:image/jpeg;base64,/9j/4AAQSkZJRgABAQAAAQABAAD/4QLDaHR0cDovL25zLmFkb2JlLmNvbS94YXAvMS4wLwA8eDp4bXBtZXRhIHhtbG5zOng9ImFkb2JlOm5zOm1ldGEvIiB4OnhtcHRrPSJBZG9iZSBYTVAgQ29yZSA1LjEuMiI+PHJkZjpSREYgeG1sbnM6cmRmPSJodHRwOi8vd3d3LnczLm9yZy8xOTk5LzAyLzIyLXJkZi1zeW50YXgtbnMjIj48cmRmOkRlc2NyaXB0aW9uIHhtbG5zOkNvbnRhaW5lcj0iaHR0cDovL25zLmdvb2dsZS5jb20vcGhvdG9zLzEuMC9jb250YWluZXIvIiB4bWxuczpJdGVtPSJodHRwOi8vbnMuZ29vZ2xlLmNvbS9waG90b3MvMS4wL2NvbnRhaW5lci9pdGVtLyIgeG1sbnM6aGRyZ209Imh0dHA6Ly9ucy5hZG9iZS5jb20vaGRyLWdhaW4tbWFwLzEuMC8iIGhkcmdtOlZlcnNpb249IjEuMCI+PENvbnRhaW5lcjpEaXJlY3Rvcnk+PHJkZjpTZXE+PHJkZjpsaSByZGY6cGFyc2VUeXBlPSJSZXNvdXJjZSI+PENvbnRhaW5lcjpJdGVtIEl0ZW06U2VtYW50aWM9IlByaW1hcnkiIEl0ZW06TWltZT0iaW1hZ2UvanBlZyIvPjwvcmRmOmxpPjxyZGY6bGkgcmRmOnBhcnNlVHlwZT0iUmVzb3VyY2UiPjxDb250YWluZXI6SXRlbSBJdGVtOlNlbWFudGljPSJHYWluTWFwIiBJdGVtOk1pbWU9ImltYWdlL2pwZWciIEl0ZW06TGVuZ3RoPSI5MTIiLz48L3JkZjpsaT48L3JkZjpTZXE+PC9Db250YWluZXI6RGlyZWN0b3J5PjwvcmRmOkRlc2NyaXB0aW9uPjwvcmRmOlJERj48L3g6eG1wbWV0YT4K/+IAInVybjppc286c3RkOmlzbzp0czoyMTQ5NjotMQAAAAAA/9sAQwABAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEB/8AAEQgAEAAQAwERAAIRAAMRAP/EAB8AAAEFAQEBAQEBAAAAAAAAAAABAgMEBQYHCAkKC//EALUQAAIBAwMCBAMFBQQEAAABfQECAwAEEQUSITFBBhNRYQcicRQygZGhCCNCscEVUtHwJDNicoIJChYXGBkaJSYnKCkqNDU2Nzg5OkNERUZHSElKU1RVVldYWVpjZGVmZ2hpanN0dXZ3eHl6g4SFhoeIiYqSk5SVlpeYmZqio6Slpqeoqaqys7S1tre4ubrCw8TFxsfIycrS09TV1tfY2drh4uPk5ebn6Onq8fLz9PX29/j5+v/iAFhNUEYATU0AKgAAAAgAA7AAAAcAAAAEMDEwMLABAAQAAAABAAAAArACAAcAAAAgAAAAMgAAAAAAAwAAAAAEpgAAAAAAAAAAAAAAAAAAA5AAAABxAAAAAP/aAAwDAQACAAMAAD8A/Uivznr96KKKKKKKKKK//9n/2P/hAeJodHRwOi8vbnMuYWRvYmUuY29tL3hhcC8xLjAvADx4OnhtcG1ldGEgeG1sbnM6eD0iYWRvYmU6bnM6bWV0YS8iIHg6eG1wdGs9IkFkb2JlIFhNUCBDb3JlIDUuMS4yIj48cmRmOlJERiB4bWxuczpyZGY9Imh0dHA6Ly93d3cudzMub3JnLzE5OTkvMDIvMjItcmRmLXN5bnRheC1ucyMiPjxyZGY6RGVzY3JpcHRpb24gcmRmOmFib3V0PSIiIHhtbG5zOmhkcmdtPSJodHRwOi8vbnMuYWRvYmUuY29tL2hkci1nYWluLW1hcC8xLjAvIiBoZHJnbTpWZXJzaW9uPSIxLjAiIGhkcmdtOkdhaW5NYXBNaW49IjAiIGhkcmdtOkdhaW5NYXBNYXg9IjIuNTg0OTYiIGhkcmdtOkdhbW1hPSIxIiBoZHJnbTpPZmZzZXRTRFI9IjAiIGhkcmdtOk9mZnNldEhEUj0iMCIgaGRyZ206SERSQ2FwYWNpdHlNaW49IjAiIGhkcmdtOkhEUkNhcGFjaXR5TWF4PSIyLjU4NDk2IiBoZHJnbTpCYXNlUmVuZGl0aW9uSXNIRFI9IkZhbHNlIi8+PC9yZGY6UkRGPjwveDp4bXBtZXRhPgr/4gBbdXJuOmlzbzpzdGQ6aXNvOnRzOjIxNDk2Oi0xAAAAAABAAAAAAAAAAAEApXAHAEAAAAAAAAAAAAABAKVwBwBAAAAAAAABAAAAAQAAAAAAAAABAAAAAAAAAAH/4AAQSkZJRgABAQAAAQABAAD/2wBDAAEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQH/wAALCAAQABABAREA/8QAHwAAAQUBAQEBAQEAAAAAAAAAAAECAwQFBgcICQoL/8QAtRAAAgEDAwIEAwUFBAQAAAF9AQIDAAQRBRIhMUEGE1FhByJxFDKBkaEII0KxwRVS0fAkM2JyggkKFhcYGRolJicoKSo0NTY3ODk6Q0RFRkdISUpTVFVWV1hZWmNkZWZnaGlqc3R1dnd4eXqDhIWGh4iJipKTlJWWl5iZmqKjpKWmp6ipqrKztLW2t7i5usLDxMXGx8jJytLT1NXW19jZ2uHi4+Tl5ufo6erx8vP09fb3+Pn6/9oACAEBAAA/AP7+KKKK/9k=");
+  --hdr-white:url("data:image/jpeg;base64,/9j/4AAQSkZJRgABAQAAAQABAAD/4QLDaHR0cDovL25zLmFkb2JlLmNvbS94YXAvMS4wLwA8eDp4bXBtZXRhIHhtbG5zOng9ImFkb2JlOm5zOm1ldGEvIiB4OnhtcHRrPSJBZG9iZSBYTVAgQ29yZSA1LjEuMiI+PHJkZjpSREYgeG1sbnM6cmRmPSJodHRwOi8vd3d3LnczLm9yZy8xOTk5LzAyLzIyLXJkZi1zeW50YXgtbnMjIj48cmRmOkRlc2NyaXB0aW9uIHhtbG5zOkNvbnRhaW5lcj0iaHR0cDovL25zLmdvb2dsZS5jb20vcGhvdG9zLzEuMC9jb250YWluZXIvIiB4bWxuczpJdGVtPSJodHRwOi8vbnMuZ29vZ2xlLmNvbS9waG90b3MvMS4wL2NvbnRhaW5lci9pdGVtLyIgeG1sbnM6aGRyZ209Imh0dHA6Ly9ucy5hZG9iZS5jb20vaGRyLWdhaW4tbWFwLzEuMC8iIGhkcmdtOlZlcnNpb249IjEuMCI+PENvbnRhaW5lcjpEaXJlY3Rvcnk+PHJkZjpTZXE+PHJkZjpsaSByZGY6cGFyc2VUeXBlPSJSZXNvdXJjZSI+PENvbnRhaW5lcjpJdGVtIEl0ZW06U2VtYW50aWM9IlByaW1hcnkiIEl0ZW06TWltZT0iaW1hZ2UvanBlZyIvPjwvcmRmOmxpPjxyZGY6bGkgcmRmOnBhcnNlVHlwZT0iUmVzb3VyY2UiPjxDb250YWluZXI6SXRlbSBJdGVtOlNlbWFudGljPSJHYWluTWFwIiBJdGVtOk1pbWU9ImltYWdlL2pwZWciIEl0ZW06TGVuZ3RoPSI5MDAiLz48L3JkZjpsaT48L3JkZjpTZXE+PC9Db250YWluZXI6RGlyZWN0b3J5PjwvcmRmOkRlc2NyaXB0aW9uPjwvcmRmOlJERj48L3g6eG1wbWV0YT4K/+IAInVybjppc286c3RkOmlzbzp0czoyMTQ5NjotMQAAAAAA/9sAQwABAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEB/8AAEQgAEAAQAwERAAIRAAMRAP/EAB8AAAEFAQEBAQEBAAAAAAAAAAABAgMEBQYHCAkKC//EALUQAAIBAwMCBAMFBQQEAAABfQECAwAEEQUSITFBBhNRYQcicRQygZGhCCNCscEVUtHwJDNicoIJChYXGBkaJSYnKCkqNDU2Nzg5OkNERUZHSElKU1RVVldYWVpjZGVmZ2hpanN0dXZ3eHl6g4SFhoeIiYqSk5SVlpeYmZqio6Slpqeoqaqys7S1tre4ubrCw8TFxsfIycrS09TV1tfY2drh4uPk5ebn6Onq8fLz9PX29/j5+v/iAFhNUEYATU0AKgAAAAgAA7AAAAcAAAAEMDEwMLABAAQAAAABAAAAArACAAcAAAAgAAAAMgAAAAAAAwAAAAAEogAAAAAAAAAAAAAAAAAAA4QAAABtAAAAAP/aAAwDAQACAAMAAD8A/v4ooooooooooor/2f/Y/+EB1mh0dHA6Ly9ucy5hZG9iZS5jb20veGFwLzEuMC8APHg6eG1wbWV0YSB4bWxuczp4PSJhZG9iZTpuczptZXRhLyIgeDp4bXB0az0iQWRvYmUgWE1QIENvcmUgNS4xLjIiPjxyZGY6UkRGIHhtbG5zOnJkZj0iaHR0cDovL3d3dy53My5vcmcvMTk5OS8wMi8yMi1yZGYtc3ludGF4LW5zIyI+PHJkZjpEZXNjcmlwdGlvbiByZGY6YWJvdXQ9IiIgeG1sbnM6aGRyZ209Imh0dHA6Ly9ucy5hZG9iZS5jb20vaGRyLWdhaW4tbWFwLzEuMC8iIGhkcmdtOlZlcnNpb249IjEuMCIgaGRyZ206R2Fpbk1hcE1pbj0iMCIgaGRyZ206R2Fpbk1hcE1heD0iMiIgaGRyZ206R2FtbWE9IjEiIGhkcmdtOk9mZnNldFNEUj0iMCIgaGRyZ206T2Zmc2V0SERSPSIwIiBoZHJnbTpIRFJDYXBhY2l0eU1pbj0iMCIgaGRyZ206SERSQ2FwYWNpdHlNYXg9IjIiIGhkcmdtOkJhc2VSZW5kaXRpb25Jc0hEUj0iRmFsc2UiLz48L3JkZjpSREY+PC94OnhtcG1ldGE+Cv/iAFt1cm46aXNvOnN0ZDppc286dHM6MjE0OTY6LTEAAAAAAEAAAAAAAAAAAQCAAAAAQAAAAAAAAAAAAAEAgAAAAEAAAAAAAAEAAAABAAAAAAAAAAEAAAAAAAAAAf/gABBKRklGAAEBAAABAAEAAP/bAEMAAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAf/AAAsIABAAEAEBEQD/xAAfAAABBQEBAQEBAQAAAAAAAAAAAQIDBAUGBwgJCgv/xAC1EAACAQMDAgQDBQUEBAAAAX0BAgMABBEFEiExQQYTUWEHInEUMoGRoQgjQrHBFVLR8CQzYnKCCQoWFxgZGiUmJygpKjQ1Njc4OTpDREVGR0hJSlNUVVZXWFlaY2RlZmdoaWpzdHV2d3h5eoOEhYaHiImKkpOUlZaXmJmaoqOkpaanqKmqsrO0tba3uLm6wsPExcbHyMnK0tPU1dbX2Nna4eLj5OXm5+jp6vHy8/T19vf4+fr/2gAIAQEAAD8A/v4ooor/2Q==");
+}
+/* each state's colour, lit: the dark theme's, which is the only one lit. The bars take these at six times, a badge at
+   ten (its dot and its words), and *built* at two and a half in both: what is done recedes. */
+:root{
+  --hdr-white-10:url("data:image/jpeg;base64,/9j/4AAQSkZJRgABAQAAAQABAAD/4QLDaHR0cDovL25zLmFkb2JlLmNvbS94YXAvMS4wLwA8eDp4bXBtZXRhIHhtbG5zOng9ImFkb2JlOm5zOm1ldGEvIiB4OnhtcHRrPSJBZG9iZSBYTVAgQ29yZSA1LjEuMiI+PHJkZjpSREYgeG1sbnM6cmRmPSJodHRwOi8vd3d3LnczLm9yZy8xOTk5LzAyLzIyLXJkZi1zeW50YXgtbnMjIj48cmRmOkRlc2NyaXB0aW9uIHhtbG5zOkNvbnRhaW5lcj0iaHR0cDovL25zLmdvb2dsZS5jb20vcGhvdG9zLzEuMC9jb250YWluZXIvIiB4bWxuczpJdGVtPSJodHRwOi8vbnMuZ29vZ2xlLmNvbS9waG90b3MvMS4wL2NvbnRhaW5lci9pdGVtLyIgeG1sbnM6aGRyZ209Imh0dHA6Ly9ucy5hZG9iZS5jb20vaGRyLWdhaW4tbWFwLzEuMC8iIGhkcmdtOlZlcnNpb249IjEuMCI+PENvbnRhaW5lcjpEaXJlY3Rvcnk+PHJkZjpTZXE+PHJkZjpsaSByZGY6cGFyc2VUeXBlPSJSZXNvdXJjZSI+PENvbnRhaW5lcjpJdGVtIEl0ZW06U2VtYW50aWM9IlByaW1hcnkiIEl0ZW06TWltZT0iaW1hZ2UvanBlZyIvPjwvcmRmOmxpPjxyZGY6bGkgcmRmOnBhcnNlVHlwZT0iUmVzb3VyY2UiPjxDb250YWluZXI6SXRlbSBJdGVtOlNlbWFudGljPSJHYWluTWFwIiBJdGVtOk1pbWU9ImltYWdlL2pwZWciIEl0ZW06TGVuZ3RoPSI5MTIiLz48L3JkZjpsaT48L3JkZjpTZXE+PC9Db250YWluZXI6RGlyZWN0b3J5PjwvcmRmOkRlc2NyaXB0aW9uPjwvcmRmOlJERj48L3g6eG1wbWV0YT4K/+IAInVybjppc286c3RkOmlzbzp0czoyMTQ5NjotMQAAAAAA/9sAQwABAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEB/8AAEQgAEAAQAwERAAIRAAMRAP/EAB8AAAEFAQEBAQEBAAAAAAAAAAABAgMEBQYHCAkKC//EALUQAAIBAwMCBAMFBQQEAAABfQECAwAEEQUSITFBBhNRYQcicRQygZGhCCNCscEVUtHwJDNicoIJChYXGBkaJSYnKCkqNDU2Nzg5OkNERUZHSElKU1RVVldYWVpjZGVmZ2hpanN0dXZ3eHl6g4SFhoeIiYqSk5SVlpeYmZqio6Slpqeoqaqys7S1tre4ubrCw8TFxsfIycrS09TV1tfY2drh4uPk5ebn6Onq8fLz9PX29/j5+v/iAFhNUEYATU0AKgAAAAgAA7AAAAcAAAAEMDEwMLABAAQAAAABAAAAArACAAcAAAAgAAAAMgAAAAAAAwAAAAAEogAAAAAAAAAAAAAAAAAAA5AAAABtAAAAAP/aAAwDAQACAAMAAD8A/v4ooooooooooor/2f/Y/+EB4mh0dHA6Ly9ucy5hZG9iZS5jb20veGFwLzEuMC8APHg6eG1wbWV0YSB4bWxuczp4PSJhZG9iZTpuczptZXRhLyIgeDp4bXB0az0iQWRvYmUgWE1QIENvcmUgNS4xLjIiPjxyZGY6UkRGIHhtbG5zOnJkZj0iaHR0cDovL3d3dy53My5vcmcvMTk5OS8wMi8yMi1yZGYtc3ludGF4LW5zIyI+PHJkZjpEZXNjcmlwdGlvbiByZGY6YWJvdXQ9IiIgeG1sbnM6aGRyZ209Imh0dHA6Ly9ucy5hZG9iZS5jb20vaGRyLWdhaW4tbWFwLzEuMC8iIGhkcmdtOlZlcnNpb249IjEuMCIgaGRyZ206R2Fpbk1hcE1pbj0iMCIgaGRyZ206R2Fpbk1hcE1heD0iMy4zMjE5MyIgaGRyZ206R2FtbWE9IjEiIGhkcmdtOk9mZnNldFNEUj0iMCIgaGRyZ206T2Zmc2V0SERSPSIwIiBoZHJnbTpIRFJDYXBhY2l0eU1pbj0iMCIgaGRyZ206SERSQ2FwYWNpdHlNYXg9IjMuMzIxOTMiIGhkcmdtOkJhc2VSZW5kaXRpb25Jc0hEUj0iRmFsc2UiLz48L3JkZjpSREY+PC94OnhtcG1ldGE+Cv/iAFt1cm46aXNvOnN0ZDppc286dHM6MjE0OTY6LTEAAAAAAEAAAAAAAAAAAQDUmngAQAAAAAAAAAAAAAEA1Jp4AEAAAAAAAAEAAAABAAAAAAAAAAEAAAAAAAAAAf/gABBKRklGAAEBAAABAAEAAP/bAEMAAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAf/AAAsIABAAEAEBEQD/xAAfAAABBQEBAQEBAQAAAAAAAAAAAQIDBAUGBwgJCgv/xAC1EAACAQMDAgQDBQUEBAAAAX0BAgMABBEFEiExQQYTUWEHInEUMoGRoQgjQrHBFVLR8CQzYnKCCQoWFxgZGiUmJygpKjQ1Njc4OTpDREVGR0hJSlNUVVZXWFlaY2RlZmdoaWpzdHV2d3h5eoOEhYaHiImKkpOUlZaXmJmaoqOkpaanqKmqsrO0tba3uLm6wsPExcbHyMnK0tPU1dbX2Nna4eLj5OXm5+jp6vHy8/T19vf4+fr/2gAIAQEAAD8A/v4ooor/2Q==");
+  --hdr-bd-partial:url("data:image/jpeg;base64,/9j/4AAQSkZJRgABAQAAAQABAAD/4QLDaHR0cDovL25zLmFkb2JlLmNvbS94YXAvMS4wLwA8eDp4bXBtZXRhIHhtbG5zOng9ImFkb2JlOm5zOm1ldGEvIiB4OnhtcHRrPSJBZG9iZSBYTVAgQ29yZSA1LjEuMiI+PHJkZjpSREYgeG1sbnM6cmRmPSJodHRwOi8vd3d3LnczLm9yZy8xOTk5LzAyLzIyLXJkZi1zeW50YXgtbnMjIj48cmRmOkRlc2NyaXB0aW9uIHhtbG5zOkNvbnRhaW5lcj0iaHR0cDovL25zLmdvb2dsZS5jb20vcGhvdG9zLzEuMC9jb250YWluZXIvIiB4bWxuczpJdGVtPSJodHRwOi8vbnMuZ29vZ2xlLmNvbS9waG90b3MvMS4wL2NvbnRhaW5lci9pdGVtLyIgeG1sbnM6aGRyZ209Imh0dHA6Ly9ucy5hZG9iZS5jb20vaGRyLWdhaW4tbWFwLzEuMC8iIGhkcmdtOlZlcnNpb249IjEuMCI+PENvbnRhaW5lcjpEaXJlY3Rvcnk+PHJkZjpTZXE+PHJkZjpsaSByZGY6cGFyc2VUeXBlPSJSZXNvdXJjZSI+PENvbnRhaW5lcjpJdGVtIEl0ZW06U2VtYW50aWM9IlByaW1hcnkiIEl0ZW06TWltZT0iaW1hZ2UvanBlZyIvPjwvcmRmOmxpPjxyZGY6bGkgcmRmOnBhcnNlVHlwZT0iUmVzb3VyY2UiPjxDb250YWluZXI6SXRlbSBJdGVtOlNlbWFudGljPSJHYWluTWFwIiBJdGVtOk1pbWU9ImltYWdlL2pwZWciIEl0ZW06TGVuZ3RoPSI5MTIiLz48L3JkZjpsaT48L3JkZjpTZXE+PC9Db250YWluZXI6RGlyZWN0b3J5PjwvcmRmOkRlc2NyaXB0aW9uPjwvcmRmOlJERj48L3g6eG1wbWV0YT4K/+IAInVybjppc286c3RkOmlzbzp0czoyMTQ5NjotMQAAAAAA/9sAQwABAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEB/8AAEQgAEAAQAwERAAIRAAMRAP/EAB8AAAEFAQEBAQEBAAAAAAAAAAABAgMEBQYHCAkKC//EALUQAAIBAwMCBAMFBQQEAAABfQECAwAEEQUSITFBBhNRYQcicRQygZGhCCNCscEVUtHwJDNicoIJChYXGBkaJSYnKCkqNDU2Nzg5OkNERUZHSElKU1RVVldYWVpjZGVmZ2hpanN0dXZ3eHl6g4SFhoeIiYqSk5SVlpeYmZqio6Slpqeoqaqys7S1tre4ubrCw8TFxsfIycrS09TV1tfY2drh4uPk5ebn6Onq8fLz9PX29/j5+v/iAFhNUEYATU0AKgAAAAgAA7AAAAcAAAAEMDEwMLABAAQAAAABAAAAArACAAcAAAAgAAAAMgAAAAAAAwAAAAAEpQAAAAAAAAAAAAAAAAAAA5AAAABwAAAAAP/aAAwDAQACAAMAAD8A/UCvtCvoCiiiiiiiiiv/2f/Y/+EB4mh0dHA6Ly9ucy5hZG9iZS5jb20veGFwLzEuMC8APHg6eG1wbWV0YSB4bWxuczp4PSJhZG9iZTpuczptZXRhLyIgeDp4bXB0az0iQWRvYmUgWE1QIENvcmUgNS4xLjIiPjxyZGY6UkRGIHhtbG5zOnJkZj0iaHR0cDovL3d3dy53My5vcmcvMTk5OS8wMi8yMi1yZGYtc3ludGF4LW5zIyI+PHJkZjpEZXNjcmlwdGlvbiByZGY6YWJvdXQ9IiIgeG1sbnM6aGRyZ209Imh0dHA6Ly9ucy5hZG9iZS5jb20vaGRyLWdhaW4tbWFwLzEuMC8iIGhkcmdtOlZlcnNpb249IjEuMCIgaGRyZ206R2Fpbk1hcE1pbj0iMCIgaGRyZ206R2Fpbk1hcE1heD0iMy4zMjE5MyIgaGRyZ206R2FtbWE9IjEiIGhkcmdtOk9mZnNldFNEUj0iMCIgaGRyZ206T2Zmc2V0SERSPSIwIiBoZHJnbTpIRFJDYXBhY2l0eU1pbj0iMCIgaGRyZ206SERSQ2FwYWNpdHlNYXg9IjMuMzIxOTMiIGhkcmdtOkJhc2VSZW5kaXRpb25Jc0hEUj0iRmFsc2UiLz48L3JkZjpSREY+PC94OnhtcG1ldGE+Cv/iAFt1cm46aXNvOnN0ZDppc286dHM6MjE0OTY6LTEAAAAAAEAAAAAAAAAAAQDUmngAQAAAAAAAAAAAAAEA1Jp4AEAAAAAAAAEAAAABAAAAAAAAAAEAAAAAAAAAAf/gABBKRklGAAEBAAABAAEAAP/bAEMAAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAf/AAAsIABAAEAEBEQD/xAAfAAABBQEBAQEBAQAAAAAAAAAAAQIDBAUGBwgJCgv/xAC1EAACAQMDAgQDBQUEBAAAAX0BAgMABBEFEiExQQYTUWEHInEUMoGRoQgjQrHBFVLR8CQzYnKCCQoWFxgZGiUmJygpKjQ1Njc4OTpDREVGR0hJSlNUVVZXWFlaY2RlZmdoaWpzdHV2d3h5eoOEhYaHiImKkpOUlZaXmJmaoqOkpaanqKmqsrO0tba3uLm6wsPExcbHyMnK0tPU1dbX2Nna4eLj5OXm5+jp6vHy8/T19vf4+fr/2gAIAQEAAD8A/v4ooor/2Q==");
+  --hdr-bd-ready:url("data:image/jpeg;base64,/9j/4AAQSkZJRgABAQAAAQABAAD/4QLDaHR0cDovL25zLmFkb2JlLmNvbS94YXAvMS4wLwA8eDp4bXBtZXRhIHhtbG5zOng9ImFkb2JlOm5zOm1ldGEvIiB4OnhtcHRrPSJBZG9iZSBYTVAgQ29yZSA1LjEuMiI+PHJkZjpSREYgeG1sbnM6cmRmPSJodHRwOi8vd3d3LnczLm9yZy8xOTk5LzAyLzIyLXJkZi1zeW50YXgtbnMjIj48cmRmOkRlc2NyaXB0aW9uIHhtbG5zOkNvbnRhaW5lcj0iaHR0cDovL25zLmdvb2dsZS5jb20vcGhvdG9zLzEuMC9jb250YWluZXIvIiB4bWxuczpJdGVtPSJodHRwOi8vbnMuZ29vZ2xlLmNvbS9waG90b3MvMS4wL2NvbnRhaW5lci9pdGVtLyIgeG1sbnM6aGRyZ209Imh0dHA6Ly9ucy5hZG9iZS5jb20vaGRyLWdhaW4tbWFwLzEuMC8iIGhkcmdtOlZlcnNpb249IjEuMCI+PENvbnRhaW5lcjpEaXJlY3Rvcnk+PHJkZjpTZXE+PHJkZjpsaSByZGY6cGFyc2VUeXBlPSJSZXNvdXJjZSI+PENvbnRhaW5lcjpJdGVtIEl0ZW06U2VtYW50aWM9IlByaW1hcnkiIEl0ZW06TWltZT0iaW1hZ2UvanBlZyIvPjwvcmRmOmxpPjxyZGY6bGkgcmRmOnBhcnNlVHlwZT0iUmVzb3VyY2UiPjxDb250YWluZXI6SXRlbSBJdGVtOlNlbWFudGljPSJHYWluTWFwIiBJdGVtOk1pbWU9ImltYWdlL2pwZWciIEl0ZW06TGVuZ3RoPSI5MTIiLz48L3JkZjpsaT48L3JkZjpTZXE+PC9Db250YWluZXI6RGlyZWN0b3J5PjwvcmRmOkRlc2NyaXB0aW9uPjwvcmRmOlJERj48L3g6eG1wbWV0YT4K/+IAInVybjppc286c3RkOmlzbzp0czoyMTQ5NjotMQAAAAAA/9sAQwABAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEB/8AAEQgAEAAQAwERAAIRAAMRAP/EAB8AAAEFAQEBAQEBAAAAAAAAAAABAgMEBQYHCAkKC//EALUQAAIBAwMCBAMFBQQEAAABfQECAwAEEQUSITFBBhNRYQcicRQygZGhCCNCscEVUtHwJDNicoIJChYXGBkaJSYnKCkqNDU2Nzg5OkNERUZHSElKU1RVVldYWVpjZGVmZ2hpanN0dXZ3eHl6g4SFhoeIiYqSk5SVlpeYmZqio6Slpqeoqaqys7S1tre4ubrCw8TFxsfIycrS09TV1tfY2drh4uPk5ebn6Onq8fLz9PX29/j5+v/iAFhNUEYATU0AKgAAAAgAA7AAAAcAAAAEMDEwMLABAAQAAAABAAAAArACAAcAAAAgAAAAMgAAAAAAAwAAAAAEpQAAAAAAAAAAAAAAAAAAA5AAAABwAAAAAP/aAAwDAQACAAMAAD8A+8K8nr8r6KKKKKKKKK//2f/Y/+EB4mh0dHA6Ly9ucy5hZG9iZS5jb20veGFwLzEuMC8APHg6eG1wbWV0YSB4bWxuczp4PSJhZG9iZTpuczptZXRhLyIgeDp4bXB0az0iQWRvYmUgWE1QIENvcmUgNS4xLjIiPjxyZGY6UkRGIHhtbG5zOnJkZj0iaHR0cDovL3d3dy53My5vcmcvMTk5OS8wMi8yMi1yZGYtc3ludGF4LW5zIyI+PHJkZjpEZXNjcmlwdGlvbiByZGY6YWJvdXQ9IiIgeG1sbnM6aGRyZ209Imh0dHA6Ly9ucy5hZG9iZS5jb20vaGRyLWdhaW4tbWFwLzEuMC8iIGhkcmdtOlZlcnNpb249IjEuMCIgaGRyZ206R2Fpbk1hcE1pbj0iMCIgaGRyZ206R2Fpbk1hcE1heD0iMy4zMjE5MyIgaGRyZ206R2FtbWE9IjEiIGhkcmdtOk9mZnNldFNEUj0iMCIgaGRyZ206T2Zmc2V0SERSPSIwIiBoZHJnbTpIRFJDYXBhY2l0eU1pbj0iMCIgaGRyZ206SERSQ2FwYWNpdHlNYXg9IjMuMzIxOTMiIGhkcmdtOkJhc2VSZW5kaXRpb25Jc0hEUj0iRmFsc2UiLz48L3JkZjpSREY+PC94OnhtcG1ldGE+Cv/iAFt1cm46aXNvOnN0ZDppc286dHM6MjE0OTY6LTEAAAAAAEAAAAAAAAAAAQDUmngAQAAAAAAAAAAAAAEA1Jp4AEAAAAAAAAEAAAABAAAAAAAAAAEAAAAAAAAAAf/gABBKRklGAAEBAAABAAEAAP/bAEMAAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAf/AAAsIABAAEAEBEQD/xAAfAAABBQEBAQEBAQAAAAAAAAAAAQIDBAUGBwgJCgv/xAC1EAACAQMDAgQDBQUEBAAAAX0BAgMABBEFEiExQQYTUWEHInEUMoGRoQgjQrHBFVLR8CQzYnKCCQoWFxgZGiUmJygpKjQ1Njc4OTpDREVGR0hJSlNUVVZXWFlaY2RlZmdoaWpzdHV2d3h5eoOEhYaHiImKkpOUlZaXmJmaoqOkpaanqKmqsrO0tba3uLm6wsPExcbHyMnK0tPU1dbX2Nna4eLj5OXm5+jp6vHy8/T19vf4+fr/2gAIAQEAAD8A/v4ooor/2Q==");
+  --hdr-bd-small:url("data:image/jpeg;base64,/9j/4AAQSkZJRgABAQAAAQABAAD/4QLDaHR0cDovL25zLmFkb2JlLmNvbS94YXAvMS4wLwA8eDp4bXBtZXRhIHhtbG5zOng9ImFkb2JlOm5zOm1ldGEvIiB4OnhtcHRrPSJBZG9iZSBYTVAgQ29yZSA1LjEuMiI+PHJkZjpSREYgeG1sbnM6cmRmPSJodHRwOi8vd3d3LnczLm9yZy8xOTk5LzAyLzIyLXJkZi1zeW50YXgtbnMjIj48cmRmOkRlc2NyaXB0aW9uIHhtbG5zOkNvbnRhaW5lcj0iaHR0cDovL25zLmdvb2dsZS5jb20vcGhvdG9zLzEuMC9jb250YWluZXIvIiB4bWxuczpJdGVtPSJodHRwOi8vbnMuZ29vZ2xlLmNvbS9waG90b3MvMS4wL2NvbnRhaW5lci9pdGVtLyIgeG1sbnM6aGRyZ209Imh0dHA6Ly9ucy5hZG9iZS5jb20vaGRyLWdhaW4tbWFwLzEuMC8iIGhkcmdtOlZlcnNpb249IjEuMCI+PENvbnRhaW5lcjpEaXJlY3Rvcnk+PHJkZjpTZXE+PHJkZjpsaSByZGY6cGFyc2VUeXBlPSJSZXNvdXJjZSI+PENvbnRhaW5lcjpJdGVtIEl0ZW06U2VtYW50aWM9IlByaW1hcnkiIEl0ZW06TWltZT0iaW1hZ2UvanBlZyIvPjwvcmRmOmxpPjxyZGY6bGkgcmRmOnBhcnNlVHlwZT0iUmVzb3VyY2UiPjxDb250YWluZXI6SXRlbSBJdGVtOlNlbWFudGljPSJHYWluTWFwIiBJdGVtOk1pbWU9ImltYWdlL2pwZWciIEl0ZW06TGVuZ3RoPSI5MTIiLz48L3JkZjpsaT48L3JkZjpTZXE+PC9Db250YWluZXI6RGlyZWN0b3J5PjwvcmRmOkRlc2NyaXB0aW9uPjwvcmRmOlJERj48L3g6eG1wbWV0YT4K/+IAInVybjppc286c3RkOmlzbzp0czoyMTQ5NjotMQAAAAAA/9sAQwABAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEB/8AAEQgAEAAQAwERAAIRAAMRAP/EAB8AAAEFAQEBAQEBAAAAAAAAAAABAgMEBQYHCAkKC//EALUQAAIBAwMCBAMFBQQEAAABfQECAwAEEQUSITFBBhNRYQcicRQygZGhCCNCscEVUtHwJDNicoIJChYXGBkaJSYnKCkqNDU2Nzg5OkNERUZHSElKU1RVVldYWVpjZGVmZ2hpanN0dXZ3eHl6g4SFhoeIiYqSk5SVlpeYmZqio6Slpqeoqaqys7S1tre4ubrCw8TFxsfIycrS09TV1tfY2drh4uPk5ebn6Onq8fLz9PX29/j5+v/iAFhNUEYATU0AKgAAAAgAA7AAAAcAAAAEMDEwMLABAAQAAAABAAAAArACAAcAAAAgAAAAMgAAAAAAAwAAAAAEpQAAAAAAAAAAAAAAAAAAA5AAAABwAAAAAP/aAAwDAQACAAMAAD8A++K+0K/Keiiiiiiiiiv/2f/Y/+EB4mh0dHA6Ly9ucy5hZG9iZS5jb20veGFwLzEuMC8APHg6eG1wbWV0YSB4bWxuczp4PSJhZG9iZTpuczptZXRhLyIgeDp4bXB0az0iQWRvYmUgWE1QIENvcmUgNS4xLjIiPjxyZGY6UkRGIHhtbG5zOnJkZj0iaHR0cDovL3d3dy53My5vcmcvMTk5OS8wMi8yMi1yZGYtc3ludGF4LW5zIyI+PHJkZjpEZXNjcmlwdGlvbiByZGY6YWJvdXQ9IiIgeG1sbnM6aGRyZ209Imh0dHA6Ly9ucy5hZG9iZS5jb20vaGRyLWdhaW4tbWFwLzEuMC8iIGhkcmdtOlZlcnNpb249IjEuMCIgaGRyZ206R2Fpbk1hcE1pbj0iMCIgaGRyZ206R2Fpbk1hcE1heD0iMy4zMjE5MyIgaGRyZ206R2FtbWE9IjEiIGhkcmdtOk9mZnNldFNEUj0iMCIgaGRyZ206T2Zmc2V0SERSPSIwIiBoZHJnbTpIRFJDYXBhY2l0eU1pbj0iMCIgaGRyZ206SERSQ2FwYWNpdHlNYXg9IjMuMzIxOTMiIGhkcmdtOkJhc2VSZW5kaXRpb25Jc0hEUj0iRmFsc2UiLz48L3JkZjpSREY+PC94OnhtcG1ldGE+Cv/iAFt1cm46aXNvOnN0ZDppc286dHM6MjE0OTY6LTEAAAAAAEAAAAAAAAAAAQDUmngAQAAAAAAAAAAAAAEA1Jp4AEAAAAAAAAEAAAABAAAAAAAAAAEAAAAAAAAAAf/gABBKRklGAAEBAAABAAEAAP/bAEMAAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAf/AAAsIABAAEAEBEQD/xAAfAAABBQEBAQEBAQAAAAAAAAAAAQIDBAUGBwgJCgv/xAC1EAACAQMDAgQDBQUEBAAAAX0BAgMABBEFEiExQQYTUWEHInEUMoGRoQgjQrHBFVLR8CQzYnKCCQoWFxgZGiUmJygpKjQ1Njc4OTpDREVGR0hJSlNUVVZXWFlaY2RlZmdoaWpzdHV2d3h5eoOEhYaHiImKkpOUlZaXmJmaoqOkpaanqKmqsrO0tba3uLm6wsPExcbHyMnK0tPU1dbX2Nna4eLj5OXm5+jp6vHy8/T19vf4+fr/2gAIAQEAAD8A/v4ooor/2Q==");
+  --hdr-bd-big:url("data:image/jpeg;base64,/9j/4AAQSkZJRgABAQAAAQABAAD/4QLDaHR0cDovL25zLmFkb2JlLmNvbS94YXAvMS4wLwA8eDp4bXBtZXRhIHhtbG5zOng9ImFkb2JlOm5zOm1ldGEvIiB4OnhtcHRrPSJBZG9iZSBYTVAgQ29yZSA1LjEuMiI+PHJkZjpSREYgeG1sbnM6cmRmPSJodHRwOi8vd3d3LnczLm9yZy8xOTk5LzAyLzIyLXJkZi1zeW50YXgtbnMjIj48cmRmOkRlc2NyaXB0aW9uIHhtbG5zOkNvbnRhaW5lcj0iaHR0cDovL25zLmdvb2dsZS5jb20vcGhvdG9zLzEuMC9jb250YWluZXIvIiB4bWxuczpJdGVtPSJodHRwOi8vbnMuZ29vZ2xlLmNvbS9waG90b3MvMS4wL2NvbnRhaW5lci9pdGVtLyIgeG1sbnM6aGRyZ209Imh0dHA6Ly9ucy5hZG9iZS5jb20vaGRyLWdhaW4tbWFwLzEuMC8iIGhkcmdtOlZlcnNpb249IjEuMCI+PENvbnRhaW5lcjpEaXJlY3Rvcnk+PHJkZjpTZXE+PHJkZjpsaSByZGY6cGFyc2VUeXBlPSJSZXNvdXJjZSI+PENvbnRhaW5lcjpJdGVtIEl0ZW06U2VtYW50aWM9IlByaW1hcnkiIEl0ZW06TWltZT0iaW1hZ2UvanBlZyIvPjwvcmRmOmxpPjxyZGY6bGkgcmRmOnBhcnNlVHlwZT0iUmVzb3VyY2UiPjxDb250YWluZXI6SXRlbSBJdGVtOlNlbWFudGljPSJHYWluTWFwIiBJdGVtOk1pbWU9ImltYWdlL2pwZWciIEl0ZW06TGVuZ3RoPSI5MTIiLz48L3JkZjpsaT48L3JkZjpTZXE+PC9Db250YWluZXI6RGlyZWN0b3J5PjwvcmRmOkRlc2NyaXB0aW9uPjwvcmRmOlJERj48L3g6eG1wbWV0YT4K/+IAInVybjppc286c3RkOmlzbzp0czoyMTQ5NjotMQAAAAAA/9sAQwABAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEB/8AAEQgAEAAQAwERAAIRAAMRAP/EAB8AAAEFAQEBAQEBAAAAAAAAAAABAgMEBQYHCAkKC//EALUQAAIBAwMCBAMFBQQEAAABfQECAwAEEQUSITFBBhNRYQcicRQygZGhCCNCscEVUtHwJDNicoIJChYXGBkaJSYnKCkqNDU2Nzg5OkNERUZHSElKU1RVVldYWVpjZGVmZ2hpanN0dXZ3eHl6g4SFhoeIiYqSk5SVlpeYmZqio6Slpqeoqaqys7S1tre4ubrCw8TFxsfIycrS09TV1tfY2drh4uPk5ebn6Onq8fLz9PX29/j5+v/iAFhNUEYATU0AKgAAAAgAA7AAAAcAAAAEMDEwMLABAAQAAAABAAAAArACAAcAAAAgAAAAMgAAAAAAAwAAAAAEpgAAAAAAAAAAAAAAAAAAA5AAAABxAAAAAP/aAAwDAQACAAMAAD8A/VCvxfr9CKKKKKKKKKK//9n/2P/hAeJodHRwOi8vbnMuYWRvYmUuY29tL3hhcC8xLjAvADx4OnhtcG1ldGEgeG1sbnM6eD0iYWRvYmU6bnM6bWV0YS8iIHg6eG1wdGs9IkFkb2JlIFhNUCBDb3JlIDUuMS4yIj48cmRmOlJERiB4bWxuczpyZGY9Imh0dHA6Ly93d3cudzMub3JnLzE5OTkvMDIvMjItcmRmLXN5bnRheC1ucyMiPjxyZGY6RGVzY3JpcHRpb24gcmRmOmFib3V0PSIiIHhtbG5zOmhkcmdtPSJodHRwOi8vbnMuYWRvYmUuY29tL2hkci1nYWluLW1hcC8xLjAvIiBoZHJnbTpWZXJzaW9uPSIxLjAiIGhkcmdtOkdhaW5NYXBNaW49IjAiIGhkcmdtOkdhaW5NYXBNYXg9IjMuMzIxOTMiIGhkcmdtOkdhbW1hPSIxIiBoZHJnbTpPZmZzZXRTRFI9IjAiIGhkcmdtOk9mZnNldEhEUj0iMCIgaGRyZ206SERSQ2FwYWNpdHlNaW49IjAiIGhkcmdtOkhEUkNhcGFjaXR5TWF4PSIzLjMyMTkzIiBoZHJnbTpCYXNlUmVuZGl0aW9uSXNIRFI9IkZhbHNlIi8+PC9yZGY6UkRGPjwveDp4bXBtZXRhPgr/4gBbdXJuOmlzbzpzdGQ6aXNvOnRzOjIxNDk2Oi0xAAAAAABAAAAAAAAAAAEA1Jp4AEAAAAAAAAAAAAABANSaeABAAAAAAAABAAAAAQAAAAAAAAABAAAAAAAAAAH/4AAQSkZJRgABAQAAAQABAAD/2wBDAAEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQH/wAALCAAQABABAREA/8QAHwAAAQUBAQEBAQEAAAAAAAAAAAECAwQFBgcICQoL/8QAtRAAAgEDAwIEAwUFBAQAAAF9AQIDAAQRBRIhMUEGE1FhByJxFDKBkaEII0KxwRVS0fAkM2JyggkKFhcYGRolJicoKSo0NTY3ODk6Q0RFRkdISUpTVFVWV1hZWmNkZWZnaGlqc3R1dnd4eXqDhIWGh4iJipKTlJWWl5iZmqKjpKWmp6ipqrKztLW2t7i5usLDxMXGx8jJytLT1NXW19jZ2uHi4+Tl5ufo6erx8vP09fb3+Pn6/9oACAEBAAA/AP7+KKKK/9k=");
+  --hdr-bd-external:url("data:image/jpeg;base64,/9j/4AAQSkZJRgABAQAAAQABAAD/4QLDaHR0cDovL25zLmFkb2JlLmNvbS94YXAvMS4wLwA8eDp4bXBtZXRhIHhtbG5zOng9ImFkb2JlOm5zOm1ldGEvIiB4OnhtcHRrPSJBZG9iZSBYTVAgQ29yZSA1LjEuMiI+PHJkZjpSREYgeG1sbnM6cmRmPSJodHRwOi8vd3d3LnczLm9yZy8xOTk5LzAyLzIyLXJkZi1zeW50YXgtbnMjIj48cmRmOkRlc2NyaXB0aW9uIHhtbG5zOkNvbnRhaW5lcj0iaHR0cDovL25zLmdvb2dsZS5jb20vcGhvdG9zLzEuMC9jb250YWluZXIvIiB4bWxuczpJdGVtPSJodHRwOi8vbnMuZ29vZ2xlLmNvbS9waG90b3MvMS4wL2NvbnRhaW5lci9pdGVtLyIgeG1sbnM6aGRyZ209Imh0dHA6Ly9ucy5hZG9iZS5jb20vaGRyLWdhaW4tbWFwLzEuMC8iIGhkcmdtOlZlcnNpb249IjEuMCI+PENvbnRhaW5lcjpEaXJlY3Rvcnk+PHJkZjpTZXE+PHJkZjpsaSByZGY6cGFyc2VUeXBlPSJSZXNvdXJjZSI+PENvbnRhaW5lcjpJdGVtIEl0ZW06U2VtYW50aWM9IlByaW1hcnkiIEl0ZW06TWltZT0iaW1hZ2UvanBlZyIvPjwvcmRmOmxpPjxyZGY6bGkgcmRmOnBhcnNlVHlwZT0iUmVzb3VyY2UiPjxDb250YWluZXI6SXRlbSBJdGVtOlNlbWFudGljPSJHYWluTWFwIiBJdGVtOk1pbWU9ImltYWdlL2pwZWciIEl0ZW06TGVuZ3RoPSI5MTIiLz48L3JkZjpsaT48L3JkZjpTZXE+PC9Db250YWluZXI6RGlyZWN0b3J5PjwvcmRmOkRlc2NyaXB0aW9uPjwvcmRmOlJERj48L3g6eG1wbWV0YT4K/+IAInVybjppc286c3RkOmlzbzp0czoyMTQ5NjotMQAAAAAA/9sAQwABAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEB/8AAEQgAEAAQAwERAAIRAAMRAP/EAB8AAAEFAQEBAQEBAAAAAAAAAAABAgMEBQYHCAkKC//EALUQAAIBAwMCBAMFBQQEAAABfQECAwAEEQUSITFBBhNRYQcicRQygZGhCCNCscEVUtHwJDNicoIJChYXGBkaJSYnKCkqNDU2Nzg5OkNERUZHSElKU1RVVldYWVpjZGVmZ2hpanN0dXZ3eHl6g4SFhoeIiYqSk5SVlpeYmZqio6Slpqeoqaqys7S1tre4ubrCw8TFxsfIycrS09TV1tfY2drh4uPk5ebn6Onq8fLz9PX29/j5+v/iAFhNUEYATU0AKgAAAAgAA7AAAAcAAAAEMDEwMLABAAQAAAABAAAAArACAAcAAAAgAAAAMgAAAAAAAwAAAAAEpQAAAAAAAAAAAAAAAAAAA5AAAABwAAAAAP/aAAwDAQACAAMAAD8A/Zivy3roKKKKKKKKKK//2f/Y/+EB4mh0dHA6Ly9ucy5hZG9iZS5jb20veGFwLzEuMC8APHg6eG1wbWV0YSB4bWxuczp4PSJhZG9iZTpuczptZXRhLyIgeDp4bXB0az0iQWRvYmUgWE1QIENvcmUgNS4xLjIiPjxyZGY6UkRGIHhtbG5zOnJkZj0iaHR0cDovL3d3dy53My5vcmcvMTk5OS8wMi8yMi1yZGYtc3ludGF4LW5zIyI+PHJkZjpEZXNjcmlwdGlvbiByZGY6YWJvdXQ9IiIgeG1sbnM6aGRyZ209Imh0dHA6Ly9ucy5hZG9iZS5jb20vaGRyLWdhaW4tbWFwLzEuMC8iIGhkcmdtOlZlcnNpb249IjEuMCIgaGRyZ206R2Fpbk1hcE1pbj0iMCIgaGRyZ206R2Fpbk1hcE1heD0iMy4zMjE5MyIgaGRyZ206R2FtbWE9IjEiIGhkcmdtOk9mZnNldFNEUj0iMCIgaGRyZ206T2Zmc2V0SERSPSIwIiBoZHJnbTpIRFJDYXBhY2l0eU1pbj0iMCIgaGRyZ206SERSQ2FwYWNpdHlNYXg9IjMuMzIxOTMiIGhkcmdtOkJhc2VSZW5kaXRpb25Jc0hEUj0iRmFsc2UiLz48L3JkZjpSREY+PC94OnhtcG1ldGE+Cv/iAFt1cm46aXNvOnN0ZDppc286dHM6MjE0OTY6LTEAAAAAAEAAAAAAAAAAAQDUmngAQAAAAAAAAAAAAAEA1Jp4AEAAAAAAAAEAAAABAAAAAAAAAAEAAAAAAAAAAf/gABBKRklGAAEBAAABAAEAAP/bAEMAAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAf/AAAsIABAAEAEBEQD/xAAfAAABBQEBAQEBAQAAAAAAAAAAAQIDBAUGBwgJCgv/xAC1EAACAQMDAgQDBQUEBAAAAX0BAgMABBEFEiExQQYTUWEHInEUMoGRoQgjQrHBFVLR8CQzYnKCCQoWFxgZGiUmJygpKjQ1Njc4OTpDREVGR0hJSlNUVVZXWFlaY2RlZmdoaWpzdHV2d3h5eoOEhYaHiImKkpOUlZaXmJmaoqOkpaanqKmqsrO0tba3uLm6wsPExcbHyMnK0tPU1dbX2Nna4eLj5OXm5+jp6vHy8/T19vf4+fr/2gAIAQEAAD8A/v4ooor/2Q==");
+  --hdr-bd-decision:url("data:image/jpeg;base64,/9j/4AAQSkZJRgABAQAAAQABAAD/4QLDaHR0cDovL25zLmFkb2JlLmNvbS94YXAvMS4wLwA8eDp4bXBtZXRhIHhtbG5zOng9ImFkb2JlOm5zOm1ldGEvIiB4OnhtcHRrPSJBZG9iZSBYTVAgQ29yZSA1LjEuMiI+PHJkZjpSREYgeG1sbnM6cmRmPSJodHRwOi8vd3d3LnczLm9yZy8xOTk5LzAyLzIyLXJkZi1zeW50YXgtbnMjIj48cmRmOkRlc2NyaXB0aW9uIHhtbG5zOkNvbnRhaW5lcj0iaHR0cDovL25zLmdvb2dsZS5jb20vcGhvdG9zLzEuMC9jb250YWluZXIvIiB4bWxuczpJdGVtPSJodHRwOi8vbnMuZ29vZ2xlLmNvbS9waG90b3MvMS4wL2NvbnRhaW5lci9pdGVtLyIgeG1sbnM6aGRyZ209Imh0dHA6Ly9ucy5hZG9iZS5jb20vaGRyLWdhaW4tbWFwLzEuMC8iIGhkcmdtOlZlcnNpb249IjEuMCI+PENvbnRhaW5lcjpEaXJlY3Rvcnk+PHJkZjpTZXE+PHJkZjpsaSByZGY6cGFyc2VUeXBlPSJSZXNvdXJjZSI+PENvbnRhaW5lcjpJdGVtIEl0ZW06U2VtYW50aWM9IlByaW1hcnkiIEl0ZW06TWltZT0iaW1hZ2UvanBlZyIvPjwvcmRmOmxpPjxyZGY6bGkgcmRmOnBhcnNlVHlwZT0iUmVzb3VyY2UiPjxDb250YWluZXI6SXRlbSBJdGVtOlNlbWFudGljPSJHYWluTWFwIiBJdGVtOk1pbWU9ImltYWdlL2pwZWciIEl0ZW06TGVuZ3RoPSI5MTIiLz48L3JkZjpsaT48L3JkZjpTZXE+PC9Db250YWluZXI6RGlyZWN0b3J5PjwvcmRmOkRlc2NyaXB0aW9uPjwvcmRmOlJERj48L3g6eG1wbWV0YT4K/+IAInVybjppc286c3RkOmlzbzp0czoyMTQ5NjotMQAAAAAA/9sAQwABAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEB/8AAEQgAEAAQAwERAAIRAAMRAP/EAB8AAAEFAQEBAQEBAAAAAAAAAAABAgMEBQYHCAkKC//EALUQAAIBAwMCBAMFBQQEAAABfQECAwAEEQUSITFBBhNRYQcicRQygZGhCCNCscEVUtHwJDNicoIJChYXGBkaJSYnKCkqNDU2Nzg5OkNERUZHSElKU1RVVldYWVpjZGVmZ2hpanN0dXZ3eHl6g4SFhoeIiYqSk5SVlpeYmZqio6Slpqeoqaqys7S1tre4ubrCw8TFxsfIycrS09TV1tfY2drh4uPk5ebn6Onq8fLz9PX29/j5+v/iAFhNUEYATU0AKgAAAAgAA7AAAAcAAAAEMDEwMLABAAQAAAABAAAAArACAAcAAAAgAAAAMgAAAAAAAwAAAAAEpQAAAAAAAAAAAAAAAAAAA5AAAABwAAAAAP/aAAwDAQACAAMAAD8A/Siv04rx+iiiiiiiiiv/2f/Y/+EB4mh0dHA6Ly9ucy5hZG9iZS5jb20veGFwLzEuMC8APHg6eG1wbWV0YSB4bWxuczp4PSJhZG9iZTpuczptZXRhLyIgeDp4bXB0az0iQWRvYmUgWE1QIENvcmUgNS4xLjIiPjxyZGY6UkRGIHhtbG5zOnJkZj0iaHR0cDovL3d3dy53My5vcmcvMTk5OS8wMi8yMi1yZGYtc3ludGF4LW5zIyI+PHJkZjpEZXNjcmlwdGlvbiByZGY6YWJvdXQ9IiIgeG1sbnM6aGRyZ209Imh0dHA6Ly9ucy5hZG9iZS5jb20vaGRyLWdhaW4tbWFwLzEuMC8iIGhkcmdtOlZlcnNpb249IjEuMCIgaGRyZ206R2Fpbk1hcE1pbj0iMCIgaGRyZ206R2Fpbk1hcE1heD0iMy4zMjE5MyIgaGRyZ206R2FtbWE9IjEiIGhkcmdtOk9mZnNldFNEUj0iMCIgaGRyZ206T2Zmc2V0SERSPSIwIiBoZHJnbTpIRFJDYXBhY2l0eU1pbj0iMCIgaGRyZ206SERSQ2FwYWNpdHlNYXg9IjMuMzIxOTMiIGhkcmdtOkJhc2VSZW5kaXRpb25Jc0hEUj0iRmFsc2UiLz48L3JkZjpSREY+PC94OnhtcG1ldGE+Cv/iAFt1cm46aXNvOnN0ZDppc286dHM6MjE0OTY6LTEAAAAAAEAAAAAAAAAAAQDUmngAQAAAAAAAAAAAAAEA1Jp4AEAAAAAAAAEAAAABAAAAAAAAAAEAAAAAAAAAAf/gABBKRklGAAEBAAABAAEAAP/bAEMAAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAf/AAAsIABAAEAEBEQD/xAAfAAABBQEBAQEBAQAAAAAAAAAAAQIDBAUGBwgJCgv/xAC1EAACAQMDAgQDBQUEBAAAAX0BAgMABBEFEiExQQYTUWEHInEUMoGRoQgjQrHBFVLR8CQzYnKCCQoWFxgZGiUmJygpKjQ1Njc4OTpDREVGR0hJSlNUVVZXWFlaY2RlZmdoaWpzdHV2d3h5eoOEhYaHiImKkpOUlZaXmJmaoqOkpaanqKmqsrO0tba3uLm6wsPExcbHyMnK0tPU1dbX2Nna4eLj5OXm5+jp6vHy8/T19vf4+fr/2gAIAQEAAD8A/v4ooor/2Q==");
+  --hdr-bd-research:url("data:image/jpeg;base64,/9j/4AAQSkZJRgABAQAAAQABAAD/4QLDaHR0cDovL25zLmFkb2JlLmNvbS94YXAvMS4wLwA8eDp4bXBtZXRhIHhtbG5zOng9ImFkb2JlOm5zOm1ldGEvIiB4OnhtcHRrPSJBZG9iZSBYTVAgQ29yZSA1LjEuMiI+PHJkZjpSREYgeG1sbnM6cmRmPSJodHRwOi8vd3d3LnczLm9yZy8xOTk5LzAyLzIyLXJkZi1zeW50YXgtbnMjIj48cmRmOkRlc2NyaXB0aW9uIHhtbG5zOkNvbnRhaW5lcj0iaHR0cDovL25zLmdvb2dsZS5jb20vcGhvdG9zLzEuMC9jb250YWluZXIvIiB4bWxuczpJdGVtPSJodHRwOi8vbnMuZ29vZ2xlLmNvbS9waG90b3MvMS4wL2NvbnRhaW5lci9pdGVtLyIgeG1sbnM6aGRyZ209Imh0dHA6Ly9ucy5hZG9iZS5jb20vaGRyLWdhaW4tbWFwLzEuMC8iIGhkcmdtOlZlcnNpb249IjEuMCI+PENvbnRhaW5lcjpEaXJlY3Rvcnk+PHJkZjpTZXE+PHJkZjpsaSByZGY6cGFyc2VUeXBlPSJSZXNvdXJjZSI+PENvbnRhaW5lcjpJdGVtIEl0ZW06U2VtYW50aWM9IlByaW1hcnkiIEl0ZW06TWltZT0iaW1hZ2UvanBlZyIvPjwvcmRmOmxpPjxyZGY6bGkgcmRmOnBhcnNlVHlwZT0iUmVzb3VyY2UiPjxDb250YWluZXI6SXRlbSBJdGVtOlNlbWFudGljPSJHYWluTWFwIiBJdGVtOk1pbWU9ImltYWdlL2pwZWciIEl0ZW06TGVuZ3RoPSI5MTIiLz48L3JkZjpsaT48L3JkZjpTZXE+PC9Db250YWluZXI6RGlyZWN0b3J5PjwvcmRmOkRlc2NyaXB0aW9uPjwvcmRmOlJERj48L3g6eG1wbWV0YT4K/+IAInVybjppc286c3RkOmlzbzp0czoyMTQ5NjotMQAAAAAA/9sAQwABAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEB/8AAEQgAEAAQAwERAAIRAAMRAP/EAB8AAAEFAQEBAQEBAAAAAAAAAAABAgMEBQYHCAkKC//EALUQAAIBAwMCBAMFBQQEAAABfQECAwAEEQUSITFBBhNRYQcicRQygZGhCCNCscEVUtHwJDNicoIJChYXGBkaJSYnKCkqNDU2Nzg5OkNERUZHSElKU1RVVldYWVpjZGVmZ2hpanN0dXZ3eHl6g4SFhoeIiYqSk5SVlpeYmZqio6Slpqeoqaqys7S1tre4ubrCw8TFxsfIycrS09TV1tfY2drh4uPk5ebn6Onq8fLz9PX29/j5+v/iAFhNUEYATU0AKgAAAAgAA7AAAAcAAAAEMDEwMLABAAQAAAABAAAAArACAAcAAAAgAAAAMgAAAAAAAwAAAAAEpQAAAAAAAAAAAAAAAAAAA5AAAABwAAAAAP/aAAwDAQACAAMAAD8A+8K+J6/Ziiiiiiiiiiv/2f/Y/+EB4mh0dHA6Ly9ucy5hZG9iZS5jb20veGFwLzEuMC8APHg6eG1wbWV0YSB4bWxuczp4PSJhZG9iZTpuczptZXRhLyIgeDp4bXB0az0iQWRvYmUgWE1QIENvcmUgNS4xLjIiPjxyZGY6UkRGIHhtbG5zOnJkZj0iaHR0cDovL3d3dy53My5vcmcvMTk5OS8wMi8yMi1yZGYtc3ludGF4LW5zIyI+PHJkZjpEZXNjcmlwdGlvbiByZGY6YWJvdXQ9IiIgeG1sbnM6aGRyZ209Imh0dHA6Ly9ucy5hZG9iZS5jb20vaGRyLWdhaW4tbWFwLzEuMC8iIGhkcmdtOlZlcnNpb249IjEuMCIgaGRyZ206R2Fpbk1hcE1pbj0iMCIgaGRyZ206R2Fpbk1hcE1heD0iMy4zMjE5MyIgaGRyZ206R2FtbWE9IjEiIGhkcmdtOk9mZnNldFNEUj0iMCIgaGRyZ206T2Zmc2V0SERSPSIwIiBoZHJnbTpIRFJDYXBhY2l0eU1pbj0iMCIgaGRyZ206SERSQ2FwYWNpdHlNYXg9IjMuMzIxOTMiIGhkcmdtOkJhc2VSZW5kaXRpb25Jc0hEUj0iRmFsc2UiLz48L3JkZjpSREY+PC94OnhtcG1ldGE+Cv/iAFt1cm46aXNvOnN0ZDppc286dHM6MjE0OTY6LTEAAAAAAEAAAAAAAAAAAQDUmngAQAAAAAAAAAAAAAEA1Jp4AEAAAAAAAAEAAAABAAAAAAAAAAEAAAAAAAAAAf/gABBKRklGAAEBAAABAAEAAP/bAEMAAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAf/AAAsIABAAEAEBEQD/xAAfAAABBQEBAQEBAQAAAAAAAAAAAQIDBAUGBwgJCgv/xAC1EAACAQMDAgQDBQUEBAAAAX0BAgMABBEFEiExQQYTUWEHInEUMoGRoQgjQrHBFVLR8CQzYnKCCQoWFxgZGiUmJygpKjQ1Njc4OTpDREVGR0hJSlNUVVZXWFlaY2RlZmdoaWpzdHV2d3h5eoOEhYaHiImKkpOUlZaXmJmaoqOkpaanqKmqsrO0tba3uLm6wsPExcbHyMnK0tPU1dbX2Nna4eLj5OXm5+jp6vHy8/T19vf4+fr/2gAIAQEAAD8A/v4ooor/2Q==");
+  --hdr-st-built:url("data:image/jpeg;base64,/9j/4AAQSkZJRgABAQAAAQABAAD/4QLDaHR0cDovL25zLmFkb2JlLmNvbS94YXAvMS4wLwA8eDp4bXBtZXRhIHhtbG5zOng9ImFkb2JlOm5zOm1ldGEvIiB4OnhtcHRrPSJBZG9iZSBYTVAgQ29yZSA1LjEuMiI+PHJkZjpSREYgeG1sbnM6cmRmPSJodHRwOi8vd3d3LnczLm9yZy8xOTk5LzAyLzIyLXJkZi1zeW50YXgtbnMjIj48cmRmOkRlc2NyaXB0aW9uIHhtbG5zOkNvbnRhaW5lcj0iaHR0cDovL25zLmdvb2dsZS5jb20vcGhvdG9zLzEuMC9jb250YWluZXIvIiB4bWxuczpJdGVtPSJodHRwOi8vbnMuZ29vZ2xlLmNvbS9waG90b3MvMS4wL2NvbnRhaW5lci9pdGVtLyIgeG1sbnM6aGRyZ209Imh0dHA6Ly9ucy5hZG9iZS5jb20vaGRyLWdhaW4tbWFwLzEuMC8iIGhkcmdtOlZlcnNpb249IjEuMCI+PENvbnRhaW5lcjpEaXJlY3Rvcnk+PHJkZjpTZXE+PHJkZjpsaSByZGY6cGFyc2VUeXBlPSJSZXNvdXJjZSI+PENvbnRhaW5lcjpJdGVtIEl0ZW06U2VtYW50aWM9IlByaW1hcnkiIEl0ZW06TWltZT0iaW1hZ2UvanBlZyIvPjwvcmRmOmxpPjxyZGY6bGkgcmRmOnBhcnNlVHlwZT0iUmVzb3VyY2UiPjxDb250YWluZXI6SXRlbSBJdGVtOlNlbWFudGljPSJHYWluTWFwIiBJdGVtOk1pbWU9ImltYWdlL2pwZWciIEl0ZW06TGVuZ3RoPSI5MTIiLz48L3JkZjpsaT48L3JkZjpTZXE+PC9Db250YWluZXI6RGlyZWN0b3J5PjwvcmRmOkRlc2NyaXB0aW9uPjwvcmRmOlJERj48L3g6eG1wbWV0YT4K/+IAInVybjppc286c3RkOmlzbzp0czoyMTQ5NjotMQAAAAAA/9sAQwABAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEB/8AAEQgAEAAQAwERAAIRAAMRAP/EAB8AAAEFAQEBAQEBAAAAAAAAAAABAgMEBQYHCAkKC//EALUQAAIBAwMCBAMFBQQEAAABfQECAwAEEQUSITFBBhNRYQcicRQygZGhCCNCscEVUtHwJDNicoIJChYXGBkaJSYnKCkqNDU2Nzg5OkNERUZHSElKU1RVVldYWVpjZGVmZ2hpanN0dXZ3eHl6g4SFhoeIiYqSk5SVlpeYmZqio6Slpqeoqaqys7S1tre4ubrCw8TFxsfIycrS09TV1tfY2drh4uPk5ebn6Onq8fLz9PX29/j5+v/iAFhNUEYATU0AKgAAAAgAA7AAAAcAAAAEMDEwMLABAAQAAAABAAAAArACAAcAAAAgAAAAMgAAAAAAAwAAAAAEpAAAAAAAAAAAAAAAAAAAA5AAAABvAAAAAP/aAAwDAQACAAMAAD8A+kKz65+iiiiiiiiiv//Z/9j/4QHiaHR0cDovL25zLmFkb2JlLmNvbS94YXAvMS4wLwA8eDp4bXBtZXRhIHhtbG5zOng9ImFkb2JlOm5zOm1ldGEvIiB4OnhtcHRrPSJBZG9iZSBYTVAgQ29yZSA1LjEuMiI+PHJkZjpSREYgeG1sbnM6cmRmPSJodHRwOi8vd3d3LnczLm9yZy8xOTk5LzAyLzIyLXJkZi1zeW50YXgtbnMjIj48cmRmOkRlc2NyaXB0aW9uIHJkZjphYm91dD0iIiB4bWxuczpoZHJnbT0iaHR0cDovL25zLmFkb2JlLmNvbS9oZHItZ2Fpbi1tYXAvMS4wLyIgaGRyZ206VmVyc2lvbj0iMS4wIiBoZHJnbTpHYWluTWFwTWluPSIwIiBoZHJnbTpHYWluTWFwTWF4PSIxLjMyMTkzIiBoZHJnbTpHYW1tYT0iMSIgaGRyZ206T2Zmc2V0U0RSPSIwIiBoZHJnbTpPZmZzZXRIRFI9IjAiIGhkcmdtOkhEUkNhcGFjaXR5TWluPSIwIiBoZHJnbTpIRFJDYXBhY2l0eU1heD0iMS4zMjE5MyIgaGRyZ206QmFzZVJlbmRpdGlvbklzSERSPSJGYWxzZSIvPjwvcmRmOlJERj48L3g6eG1wbWV0YT4K/+IAW3Vybjppc286c3RkOmlzbzp0czoyMTQ5NjotMQAAAAAAQAAAAAAAAAABAFSaeABAAAAAAAAAAAAAAQBUmngAQAAAAAAAAQAAAAEAAAAAAAAAAQAAAAAAAAAB/+AAEEpGSUYAAQEAAAEAAQAA/9sAQwABAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEB/8AACwgAEAAQAQERAP/EAB8AAAEFAQEBAQEBAAAAAAAAAAABAgMEBQYHCAkKC//EALUQAAIBAwMCBAMFBQQEAAABfQECAwAEEQUSITFBBhNRYQcicRQygZGhCCNCscEVUtHwJDNicoIJChYXGBkaJSYnKCkqNDU2Nzg5OkNERUZHSElKU1RVVldYWVpjZGVmZ2hpanN0dXZ3eHl6g4SFhoeIiYqSk5SVlpeYmZqio6Slpqeoqaqys7S1tre4ubrCw8TFxsfIycrS09TV1tfY2drh4uPk5ebn6Onq8fLz9PX29/j5+v/aAAgBAQAAPwD+/iiiiv/Z");
+  --hdr-st-partial:url("data:image/jpeg;base64,/9j/4AAQSkZJRgABAQAAAQABAAD/4QLDaHR0cDovL25zLmFkb2JlLmNvbS94YXAvMS4wLwA8eDp4bXBtZXRhIHhtbG5zOng9ImFkb2JlOm5zOm1ldGEvIiB4OnhtcHRrPSJBZG9iZSBYTVAgQ29yZSA1LjEuMiI+PHJkZjpSREYgeG1sbnM6cmRmPSJodHRwOi8vd3d3LnczLm9yZy8xOTk5LzAyLzIyLXJkZi1zeW50YXgtbnMjIj48cmRmOkRlc2NyaXB0aW9uIHhtbG5zOkNvbnRhaW5lcj0iaHR0cDovL25zLmdvb2dsZS5jb20vcGhvdG9zLzEuMC9jb250YWluZXIvIiB4bWxuczpJdGVtPSJodHRwOi8vbnMuZ29vZ2xlLmNvbS9waG90b3MvMS4wL2NvbnRhaW5lci9pdGVtLyIgeG1sbnM6aGRyZ209Imh0dHA6Ly9ucy5hZG9iZS5jb20vaGRyLWdhaW4tbWFwLzEuMC8iIGhkcmdtOlZlcnNpb249IjEuMCI+PENvbnRhaW5lcjpEaXJlY3Rvcnk+PHJkZjpTZXE+PHJkZjpsaSByZGY6cGFyc2VUeXBlPSJSZXNvdXJjZSI+PENvbnRhaW5lcjpJdGVtIEl0ZW06U2VtYW50aWM9IlByaW1hcnkiIEl0ZW06TWltZT0iaW1hZ2UvanBlZyIvPjwvcmRmOmxpPjxyZGY6bGkgcmRmOnBhcnNlVHlwZT0iUmVzb3VyY2UiPjxDb250YWluZXI6SXRlbSBJdGVtOlNlbWFudGljPSJHYWluTWFwIiBJdGVtOk1pbWU9ImltYWdlL2pwZWciIEl0ZW06TGVuZ3RoPSI5MTIiLz48L3JkZjpsaT48L3JkZjpTZXE+PC9Db250YWluZXI6RGlyZWN0b3J5PjwvcmRmOkRlc2NyaXB0aW9uPjwvcmRmOlJERj48L3g6eG1wbWV0YT4K/+IAInVybjppc286c3RkOmlzbzp0czoyMTQ5NjotMQAAAAAA/9sAQwABAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEB/8AAEQgAEAAQAwERAAIRAAMRAP/EAB8AAAEFAQEBAQEBAAAAAAAAAAABAgMEBQYHCAkKC//EALUQAAIBAwMCBAMFBQQEAAABfQECAwAEEQUSITFBBhNRYQcicRQygZGhCCNCscEVUtHwJDNicoIJChYXGBkaJSYnKCkqNDU2Nzg5OkNERUZHSElKU1RVVldYWVpjZGVmZ2hpanN0dXZ3eHl6g4SFhoeIiYqSk5SVlpeYmZqio6Slpqeoqaqys7S1tre4ubrCw8TFxsfIycrS09TV1tfY2drh4uPk5ebn6Onq8fLz9PX29/j5+v/iAFhNUEYATU0AKgAAAAgAA7AAAAcAAAAEMDEwMLABAAQAAAABAAAAArACAAcAAAAgAAAAMgAAAAAAAwAAAAAEpQAAAAAAAAAAAAAAAAAAA5AAAABwAAAAAP/aAAwDAQACAAMAAD8A/UCvtCvoCiiiiiiiiiv/2f/Y/+EB4mh0dHA6Ly9ucy5hZG9iZS5jb20veGFwLzEuMC8APHg6eG1wbWV0YSB4bWxuczp4PSJhZG9iZTpuczptZXRhLyIgeDp4bXB0az0iQWRvYmUgWE1QIENvcmUgNS4xLjIiPjxyZGY6UkRGIHhtbG5zOnJkZj0iaHR0cDovL3d3dy53My5vcmcvMTk5OS8wMi8yMi1yZGYtc3ludGF4LW5zIyI+PHJkZjpEZXNjcmlwdGlvbiByZGY6YWJvdXQ9IiIgeG1sbnM6aGRyZ209Imh0dHA6Ly9ucy5hZG9iZS5jb20vaGRyLWdhaW4tbWFwLzEuMC8iIGhkcmdtOlZlcnNpb249IjEuMCIgaGRyZ206R2Fpbk1hcE1pbj0iMCIgaGRyZ206R2Fpbk1hcE1heD0iMi41ODQ5NiIgaGRyZ206R2FtbWE9IjEiIGhkcmdtOk9mZnNldFNEUj0iMCIgaGRyZ206T2Zmc2V0SERSPSIwIiBoZHJnbTpIRFJDYXBhY2l0eU1pbj0iMCIgaGRyZ206SERSQ2FwYWNpdHlNYXg9IjIuNTg0OTYiIGhkcmdtOkJhc2VSZW5kaXRpb25Jc0hEUj0iRmFsc2UiLz48L3JkZjpSREY+PC94OnhtcG1ldGE+Cv/iAFt1cm46aXNvOnN0ZDppc286dHM6MjE0OTY6LTEAAAAAAEAAAAAAAAAAAQClcAcAQAAAAAAAAAAAAAEApXAHAEAAAAAAAAEAAAABAAAAAAAAAAEAAAAAAAAAAf/gABBKRklGAAEBAAABAAEAAP/bAEMAAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAf/AAAsIABAAEAEBEQD/xAAfAAABBQEBAQEBAQAAAAAAAAAAAQIDBAUGBwgJCgv/xAC1EAACAQMDAgQDBQUEBAAAAX0BAgMABBEFEiExQQYTUWEHInEUMoGRoQgjQrHBFVLR8CQzYnKCCQoWFxgZGiUmJygpKjQ1Njc4OTpDREVGR0hJSlNUVVZXWFlaY2RlZmdoaWpzdHV2d3h5eoOEhYaHiImKkpOUlZaXmJmaoqOkpaanqKmqsrO0tba3uLm6wsPExcbHyMnK0tPU1dbX2Nna4eLj5OXm5+jp6vHy8/T19vf4+fr/2gAIAQEAAD8A/v4ooor/2Q==");
+  --hdr-st-ready:url("data:image/jpeg;base64,/9j/4AAQSkZJRgABAQAAAQABAAD/4QLDaHR0cDovL25zLmFkb2JlLmNvbS94YXAvMS4wLwA8eDp4bXBtZXRhIHhtbG5zOng9ImFkb2JlOm5zOm1ldGEvIiB4OnhtcHRrPSJBZG9iZSBYTVAgQ29yZSA1LjEuMiI+PHJkZjpSREYgeG1sbnM6cmRmPSJodHRwOi8vd3d3LnczLm9yZy8xOTk5LzAyLzIyLXJkZi1zeW50YXgtbnMjIj48cmRmOkRlc2NyaXB0aW9uIHhtbG5zOkNvbnRhaW5lcj0iaHR0cDovL25zLmdvb2dsZS5jb20vcGhvdG9zLzEuMC9jb250YWluZXIvIiB4bWxuczpJdGVtPSJodHRwOi8vbnMuZ29vZ2xlLmNvbS9waG90b3MvMS4wL2NvbnRhaW5lci9pdGVtLyIgeG1sbnM6aGRyZ209Imh0dHA6Ly9ucy5hZG9iZS5jb20vaGRyLWdhaW4tbWFwLzEuMC8iIGhkcmdtOlZlcnNpb249IjEuMCI+PENvbnRhaW5lcjpEaXJlY3Rvcnk+PHJkZjpTZXE+PHJkZjpsaSByZGY6cGFyc2VUeXBlPSJSZXNvdXJjZSI+PENvbnRhaW5lcjpJdGVtIEl0ZW06U2VtYW50aWM9IlByaW1hcnkiIEl0ZW06TWltZT0iaW1hZ2UvanBlZyIvPjwvcmRmOmxpPjxyZGY6bGkgcmRmOnBhcnNlVHlwZT0iUmVzb3VyY2UiPjxDb250YWluZXI6SXRlbSBJdGVtOlNlbWFudGljPSJHYWluTWFwIiBJdGVtOk1pbWU9ImltYWdlL2pwZWciIEl0ZW06TGVuZ3RoPSI5MTIiLz48L3JkZjpsaT48L3JkZjpTZXE+PC9Db250YWluZXI6RGlyZWN0b3J5PjwvcmRmOkRlc2NyaXB0aW9uPjwvcmRmOlJERj48L3g6eG1wbWV0YT4K/+IAInVybjppc286c3RkOmlzbzp0czoyMTQ5NjotMQAAAAAA/9sAQwABAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEB/8AAEQgAEAAQAwERAAIRAAMRAP/EAB8AAAEFAQEBAQEBAAAAAAAAAAABAgMEBQYHCAkKC//EALUQAAIBAwMCBAMFBQQEAAABfQECAwAEEQUSITFBBhNRYQcicRQygZGhCCNCscEVUtHwJDNicoIJChYXGBkaJSYnKCkqNDU2Nzg5OkNERUZHSElKU1RVVldYWVpjZGVmZ2hpanN0dXZ3eHl6g4SFhoeIiYqSk5SVlpeYmZqio6Slpqeoqaqys7S1tre4ubrCw8TFxsfIycrS09TV1tfY2drh4uPk5ebn6Onq8fLz9PX29/j5+v/iAFhNUEYATU0AKgAAAAgAA7AAAAcAAAAEMDEwMLABAAQAAAABAAAAArACAAcAAAAgAAAAMgAAAAAAAwAAAAAEpQAAAAAAAAAAAAAAAAAAA5AAAABwAAAAAP/aAAwDAQACAAMAAD8A+8K8nr8r6KKKKKKKKK//2f/Y/+EB4mh0dHA6Ly9ucy5hZG9iZS5jb20veGFwLzEuMC8APHg6eG1wbWV0YSB4bWxuczp4PSJhZG9iZTpuczptZXRhLyIgeDp4bXB0az0iQWRvYmUgWE1QIENvcmUgNS4xLjIiPjxyZGY6UkRGIHhtbG5zOnJkZj0iaHR0cDovL3d3dy53My5vcmcvMTk5OS8wMi8yMi1yZGYtc3ludGF4LW5zIyI+PHJkZjpEZXNjcmlwdGlvbiByZGY6YWJvdXQ9IiIgeG1sbnM6aGRyZ209Imh0dHA6Ly9ucy5hZG9iZS5jb20vaGRyLWdhaW4tbWFwLzEuMC8iIGhkcmdtOlZlcnNpb249IjEuMCIgaGRyZ206R2Fpbk1hcE1pbj0iMCIgaGRyZ206R2Fpbk1hcE1heD0iMi41ODQ5NiIgaGRyZ206R2FtbWE9IjEiIGhkcmdtOk9mZnNldFNEUj0iMCIgaGRyZ206T2Zmc2V0SERSPSIwIiBoZHJnbTpIRFJDYXBhY2l0eU1pbj0iMCIgaGRyZ206SERSQ2FwYWNpdHlNYXg9IjIuNTg0OTYiIGhkcmdtOkJhc2VSZW5kaXRpb25Jc0hEUj0iRmFsc2UiLz48L3JkZjpSREY+PC94OnhtcG1ldGE+Cv/iAFt1cm46aXNvOnN0ZDppc286dHM6MjE0OTY6LTEAAAAAAEAAAAAAAAAAAQClcAcAQAAAAAAAAAAAAAEApXAHAEAAAAAAAAEAAAABAAAAAAAAAAEAAAAAAAAAAf/gABBKRklGAAEBAAABAAEAAP/bAEMAAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAf/AAAsIABAAEAEBEQD/xAAfAAABBQEBAQEBAQAAAAAAAAAAAQIDBAUGBwgJCgv/xAC1EAACAQMDAgQDBQUEBAAAAX0BAgMABBEFEiExQQYTUWEHInEUMoGRoQgjQrHBFVLR8CQzYnKCCQoWFxgZGiUmJygpKjQ1Njc4OTpDREVGR0hJSlNUVVZXWFlaY2RlZmdoaWpzdHV2d3h5eoOEhYaHiImKkpOUlZaXmJmaoqOkpaanqKmqsrO0tba3uLm6wsPExcbHyMnK0tPU1dbX2Nna4eLj5OXm5+jp6vHy8/T19vf4+fr/2gAIAQEAAD8A/v4ooor/2Q==");
+  --hdr-st-small:url("data:image/jpeg;base64,/9j/4AAQSkZJRgABAQAAAQABAAD/4QLDaHR0cDovL25zLmFkb2JlLmNvbS94YXAvMS4wLwA8eDp4bXBtZXRhIHhtbG5zOng9ImFkb2JlOm5zOm1ldGEvIiB4OnhtcHRrPSJBZG9iZSBYTVAgQ29yZSA1LjEuMiI+PHJkZjpSREYgeG1sbnM6cmRmPSJodHRwOi8vd3d3LnczLm9yZy8xOTk5LzAyLzIyLXJkZi1zeW50YXgtbnMjIj48cmRmOkRlc2NyaXB0aW9uIHhtbG5zOkNvbnRhaW5lcj0iaHR0cDovL25zLmdvb2dsZS5jb20vcGhvdG9zLzEuMC9jb250YWluZXIvIiB4bWxuczpJdGVtPSJodHRwOi8vbnMuZ29vZ2xlLmNvbS9waG90b3MvMS4wL2NvbnRhaW5lci9pdGVtLyIgeG1sbnM6aGRyZ209Imh0dHA6Ly9ucy5hZG9iZS5jb20vaGRyLWdhaW4tbWFwLzEuMC8iIGhkcmdtOlZlcnNpb249IjEuMCI+PENvbnRhaW5lcjpEaXJlY3Rvcnk+PHJkZjpTZXE+PHJkZjpsaSByZGY6cGFyc2VUeXBlPSJSZXNvdXJjZSI+PENvbnRhaW5lcjpJdGVtIEl0ZW06U2VtYW50aWM9IlByaW1hcnkiIEl0ZW06TWltZT0iaW1hZ2UvanBlZyIvPjwvcmRmOmxpPjxyZGY6bGkgcmRmOnBhcnNlVHlwZT0iUmVzb3VyY2UiPjxDb250YWluZXI6SXRlbSBJdGVtOlNlbWFudGljPSJHYWluTWFwIiBJdGVtOk1pbWU9ImltYWdlL2pwZWciIEl0ZW06TGVuZ3RoPSI5MTIiLz48L3JkZjpsaT48L3JkZjpTZXE+PC9Db250YWluZXI6RGlyZWN0b3J5PjwvcmRmOkRlc2NyaXB0aW9uPjwvcmRmOlJERj48L3g6eG1wbWV0YT4K/+IAInVybjppc286c3RkOmlzbzp0czoyMTQ5NjotMQAAAAAA/9sAQwABAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEB/8AAEQgAEAAQAwERAAIRAAMRAP/EAB8AAAEFAQEBAQEBAAAAAAAAAAABAgMEBQYHCAkKC//EALUQAAIBAwMCBAMFBQQEAAABfQECAwAEEQUSITFBBhNRYQcicRQygZGhCCNCscEVUtHwJDNicoIJChYXGBkaJSYnKCkqNDU2Nzg5OkNERUZHSElKU1RVVldYWVpjZGVmZ2hpanN0dXZ3eHl6g4SFhoeIiYqSk5SVlpeYmZqio6Slpqeoqaqys7S1tre4ubrCw8TFxsfIycrS09TV1tfY2drh4uPk5ebn6Onq8fLz9PX29/j5+v/iAFhNUEYATU0AKgAAAAgAA7AAAAcAAAAEMDEwMLABAAQAAAABAAAAArACAAcAAAAgAAAAMgAAAAAAAwAAAAAEpQAAAAAAAAAAAAAAAAAAA5AAAABwAAAAAP/aAAwDAQACAAMAAD8A++K+0K/Keiiiiiiiiiv/2f/Y/+EB4mh0dHA6Ly9ucy5hZG9iZS5jb20veGFwLzEuMC8APHg6eG1wbWV0YSB4bWxuczp4PSJhZG9iZTpuczptZXRhLyIgeDp4bXB0az0iQWRvYmUgWE1QIENvcmUgNS4xLjIiPjxyZGY6UkRGIHhtbG5zOnJkZj0iaHR0cDovL3d3dy53My5vcmcvMTk5OS8wMi8yMi1yZGYtc3ludGF4LW5zIyI+PHJkZjpEZXNjcmlwdGlvbiByZGY6YWJvdXQ9IiIgeG1sbnM6aGRyZ209Imh0dHA6Ly9ucy5hZG9iZS5jb20vaGRyLWdhaW4tbWFwLzEuMC8iIGhkcmdtOlZlcnNpb249IjEuMCIgaGRyZ206R2Fpbk1hcE1pbj0iMCIgaGRyZ206R2Fpbk1hcE1heD0iMi41ODQ5NiIgaGRyZ206R2FtbWE9IjEiIGhkcmdtOk9mZnNldFNEUj0iMCIgaGRyZ206T2Zmc2V0SERSPSIwIiBoZHJnbTpIRFJDYXBhY2l0eU1pbj0iMCIgaGRyZ206SERSQ2FwYWNpdHlNYXg9IjIuNTg0OTYiIGhkcmdtOkJhc2VSZW5kaXRpb25Jc0hEUj0iRmFsc2UiLz48L3JkZjpSREY+PC94OnhtcG1ldGE+Cv/iAFt1cm46aXNvOnN0ZDppc286dHM6MjE0OTY6LTEAAAAAAEAAAAAAAAAAAQClcAcAQAAAAAAAAAAAAAEApXAHAEAAAAAAAAEAAAABAAAAAAAAAAEAAAAAAAAAAf/gABBKRklGAAEBAAABAAEAAP/bAEMAAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAf/AAAsIABAAEAEBEQD/xAAfAAABBQEBAQEBAQAAAAAAAAAAAQIDBAUGBwgJCgv/xAC1EAACAQMDAgQDBQUEBAAAAX0BAgMABBEFEiExQQYTUWEHInEUMoGRoQgjQrHBFVLR8CQzYnKCCQoWFxgZGiUmJygpKjQ1Njc4OTpDREVGR0hJSlNUVVZXWFlaY2RlZmdoaWpzdHV2d3h5eoOEhYaHiImKkpOUlZaXmJmaoqOkpaanqKmqsrO0tba3uLm6wsPExcbHyMnK0tPU1dbX2Nna4eLj5OXm5+jp6vHy8/T19vf4+fr/2gAIAQEAAD8A/v4ooor/2Q==");
+  --hdr-st-big:url("data:image/jpeg;base64,/9j/4AAQSkZJRgABAQAAAQABAAD/4QLDaHR0cDovL25zLmFkb2JlLmNvbS94YXAvMS4wLwA8eDp4bXBtZXRhIHhtbG5zOng9ImFkb2JlOm5zOm1ldGEvIiB4OnhtcHRrPSJBZG9iZSBYTVAgQ29yZSA1LjEuMiI+PHJkZjpSREYgeG1sbnM6cmRmPSJodHRwOi8vd3d3LnczLm9yZy8xOTk5LzAyLzIyLXJkZi1zeW50YXgtbnMjIj48cmRmOkRlc2NyaXB0aW9uIHhtbG5zOkNvbnRhaW5lcj0iaHR0cDovL25zLmdvb2dsZS5jb20vcGhvdG9zLzEuMC9jb250YWluZXIvIiB4bWxuczpJdGVtPSJodHRwOi8vbnMuZ29vZ2xlLmNvbS9waG90b3MvMS4wL2NvbnRhaW5lci9pdGVtLyIgeG1sbnM6aGRyZ209Imh0dHA6Ly9ucy5hZG9iZS5jb20vaGRyLWdhaW4tbWFwLzEuMC8iIGhkcmdtOlZlcnNpb249IjEuMCI+PENvbnRhaW5lcjpEaXJlY3Rvcnk+PHJkZjpTZXE+PHJkZjpsaSByZGY6cGFyc2VUeXBlPSJSZXNvdXJjZSI+PENvbnRhaW5lcjpJdGVtIEl0ZW06U2VtYW50aWM9IlByaW1hcnkiIEl0ZW06TWltZT0iaW1hZ2UvanBlZyIvPjwvcmRmOmxpPjxyZGY6bGkgcmRmOnBhcnNlVHlwZT0iUmVzb3VyY2UiPjxDb250YWluZXI6SXRlbSBJdGVtOlNlbWFudGljPSJHYWluTWFwIiBJdGVtOk1pbWU9ImltYWdlL2pwZWciIEl0ZW06TGVuZ3RoPSI5MTIiLz48L3JkZjpsaT48L3JkZjpTZXE+PC9Db250YWluZXI6RGlyZWN0b3J5PjwvcmRmOkRlc2NyaXB0aW9uPjwvcmRmOlJERj48L3g6eG1wbWV0YT4K/+IAInVybjppc286c3RkOmlzbzp0czoyMTQ5NjotMQAAAAAA/9sAQwABAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEB/8AAEQgAEAAQAwERAAIRAAMRAP/EAB8AAAEFAQEBAQEBAAAAAAAAAAABAgMEBQYHCAkKC//EALUQAAIBAwMCBAMFBQQEAAABfQECAwAEEQUSITFBBhNRYQcicRQygZGhCCNCscEVUtHwJDNicoIJChYXGBkaJSYnKCkqNDU2Nzg5OkNERUZHSElKU1RVVldYWVpjZGVmZ2hpanN0dXZ3eHl6g4SFhoeIiYqSk5SVlpeYmZqio6Slpqeoqaqys7S1tre4ubrCw8TFxsfIycrS09TV1tfY2drh4uPk5ebn6Onq8fLz9PX29/j5+v/iAFhNUEYATU0AKgAAAAgAA7AAAAcAAAAEMDEwMLABAAQAAAABAAAAArACAAcAAAAgAAAAMgAAAAAAAwAAAAAEpgAAAAAAAAAAAAAAAAAAA5AAAABxAAAAAP/aAAwDAQACAAMAAD8A/VCvxfr9CKKKKKKKKKK//9n/2P/hAeJodHRwOi8vbnMuYWRvYmUuY29tL3hhcC8xLjAvADx4OnhtcG1ldGEgeG1sbnM6eD0iYWRvYmU6bnM6bWV0YS8iIHg6eG1wdGs9IkFkb2JlIFhNUCBDb3JlIDUuMS4yIj48cmRmOlJERiB4bWxuczpyZGY9Imh0dHA6Ly93d3cudzMub3JnLzE5OTkvMDIvMjItcmRmLXN5bnRheC1ucyMiPjxyZGY6RGVzY3JpcHRpb24gcmRmOmFib3V0PSIiIHhtbG5zOmhkcmdtPSJodHRwOi8vbnMuYWRvYmUuY29tL2hkci1nYWluLW1hcC8xLjAvIiBoZHJnbTpWZXJzaW9uPSIxLjAiIGhkcmdtOkdhaW5NYXBNaW49IjAiIGhkcmdtOkdhaW5NYXBNYXg9IjIuNTg0OTYiIGhkcmdtOkdhbW1hPSIxIiBoZHJnbTpPZmZzZXRTRFI9IjAiIGhkcmdtOk9mZnNldEhEUj0iMCIgaGRyZ206SERSQ2FwYWNpdHlNaW49IjAiIGhkcmdtOkhEUkNhcGFjaXR5TWF4PSIyLjU4NDk2IiBoZHJnbTpCYXNlUmVuZGl0aW9uSXNIRFI9IkZhbHNlIi8+PC9yZGY6UkRGPjwveDp4bXBtZXRhPgr/4gBbdXJuOmlzbzpzdGQ6aXNvOnRzOjIxNDk2Oi0xAAAAAABAAAAAAAAAAAEApXAHAEAAAAAAAAAAAAABAKVwBwBAAAAAAAABAAAAAQAAAAAAAAABAAAAAAAAAAH/4AAQSkZJRgABAQAAAQABAAD/2wBDAAEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQH/wAALCAAQABABAREA/8QAHwAAAQUBAQEBAQEAAAAAAAAAAAECAwQFBgcICQoL/8QAtRAAAgEDAwIEAwUFBAQAAAF9AQIDAAQRBRIhMUEGE1FhByJxFDKBkaEII0KxwRVS0fAkM2JyggkKFhcYGRolJicoKSo0NTY3ODk6Q0RFRkdISUpTVFVWV1hZWmNkZWZnaGlqc3R1dnd4eXqDhIWGh4iJipKTlJWWl5iZmqKjpKWmp6ipqrKztLW2t7i5usLDxMXGx8jJytLT1NXW19jZ2uHi4+Tl5ufo6erx8vP09fb3+Pn6/9oACAEBAAA/AP7+KKKK/9k=");
+  --hdr-st-external:url("data:image/jpeg;base64,/9j/4AAQSkZJRgABAQAAAQABAAD/4QLDaHR0cDovL25zLmFkb2JlLmNvbS94YXAvMS4wLwA8eDp4bXBtZXRhIHhtbG5zOng9ImFkb2JlOm5zOm1ldGEvIiB4OnhtcHRrPSJBZG9iZSBYTVAgQ29yZSA1LjEuMiI+PHJkZjpSREYgeG1sbnM6cmRmPSJodHRwOi8vd3d3LnczLm9yZy8xOTk5LzAyLzIyLXJkZi1zeW50YXgtbnMjIj48cmRmOkRlc2NyaXB0aW9uIHhtbG5zOkNvbnRhaW5lcj0iaHR0cDovL25zLmdvb2dsZS5jb20vcGhvdG9zLzEuMC9jb250YWluZXIvIiB4bWxuczpJdGVtPSJodHRwOi8vbnMuZ29vZ2xlLmNvbS9waG90b3MvMS4wL2NvbnRhaW5lci9pdGVtLyIgeG1sbnM6aGRyZ209Imh0dHA6Ly9ucy5hZG9iZS5jb20vaGRyLWdhaW4tbWFwLzEuMC8iIGhkcmdtOlZlcnNpb249IjEuMCI+PENvbnRhaW5lcjpEaXJlY3Rvcnk+PHJkZjpTZXE+PHJkZjpsaSByZGY6cGFyc2VUeXBlPSJSZXNvdXJjZSI+PENvbnRhaW5lcjpJdGVtIEl0ZW06U2VtYW50aWM9IlByaW1hcnkiIEl0ZW06TWltZT0iaW1hZ2UvanBlZyIvPjwvcmRmOmxpPjxyZGY6bGkgcmRmOnBhcnNlVHlwZT0iUmVzb3VyY2UiPjxDb250YWluZXI6SXRlbSBJdGVtOlNlbWFudGljPSJHYWluTWFwIiBJdGVtOk1pbWU9ImltYWdlL2pwZWciIEl0ZW06TGVuZ3RoPSI5MTIiLz48L3JkZjpsaT48L3JkZjpTZXE+PC9Db250YWluZXI6RGlyZWN0b3J5PjwvcmRmOkRlc2NyaXB0aW9uPjwvcmRmOlJERj48L3g6eG1wbWV0YT4K/+IAInVybjppc286c3RkOmlzbzp0czoyMTQ5NjotMQAAAAAA/9sAQwABAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEB/8AAEQgAEAAQAwERAAIRAAMRAP/EAB8AAAEFAQEBAQEBAAAAAAAAAAABAgMEBQYHCAkKC//EALUQAAIBAwMCBAMFBQQEAAABfQECAwAEEQUSITFBBhNRYQcicRQygZGhCCNCscEVUtHwJDNicoIJChYXGBkaJSYnKCkqNDU2Nzg5OkNERUZHSElKU1RVVldYWVpjZGVmZ2hpanN0dXZ3eHl6g4SFhoeIiYqSk5SVlpeYmZqio6Slpqeoqaqys7S1tre4ubrCw8TFxsfIycrS09TV1tfY2drh4uPk5ebn6Onq8fLz9PX29/j5+v/iAFhNUEYATU0AKgAAAAgAA7AAAAcAAAAEMDEwMLABAAQAAAABAAAAArACAAcAAAAgAAAAMgAAAAAAAwAAAAAEpQAAAAAAAAAAAAAAAAAAA5AAAABwAAAAAP/aAAwDAQACAAMAAD8A/Zivy3roKKKKKKKKKK//2f/Y/+EB4mh0dHA6Ly9ucy5hZG9iZS5jb20veGFwLzEuMC8APHg6eG1wbWV0YSB4bWxuczp4PSJhZG9iZTpuczptZXRhLyIgeDp4bXB0az0iQWRvYmUgWE1QIENvcmUgNS4xLjIiPjxyZGY6UkRGIHhtbG5zOnJkZj0iaHR0cDovL3d3dy53My5vcmcvMTk5OS8wMi8yMi1yZGYtc3ludGF4LW5zIyI+PHJkZjpEZXNjcmlwdGlvbiByZGY6YWJvdXQ9IiIgeG1sbnM6aGRyZ209Imh0dHA6Ly9ucy5hZG9iZS5jb20vaGRyLWdhaW4tbWFwLzEuMC8iIGhkcmdtOlZlcnNpb249IjEuMCIgaGRyZ206R2Fpbk1hcE1pbj0iMCIgaGRyZ206R2Fpbk1hcE1heD0iMi41ODQ5NiIgaGRyZ206R2FtbWE9IjEiIGhkcmdtOk9mZnNldFNEUj0iMCIgaGRyZ206T2Zmc2V0SERSPSIwIiBoZHJnbTpIRFJDYXBhY2l0eU1pbj0iMCIgaGRyZ206SERSQ2FwYWNpdHlNYXg9IjIuNTg0OTYiIGhkcmdtOkJhc2VSZW5kaXRpb25Jc0hEUj0iRmFsc2UiLz48L3JkZjpSREY+PC94OnhtcG1ldGE+Cv/iAFt1cm46aXNvOnN0ZDppc286dHM6MjE0OTY6LTEAAAAAAEAAAAAAAAAAAQClcAcAQAAAAAAAAAAAAAEApXAHAEAAAAAAAAEAAAABAAAAAAAAAAEAAAAAAAAAAf/gABBKRklGAAEBAAABAAEAAP/bAEMAAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAf/AAAsIABAAEAEBEQD/xAAfAAABBQEBAQEBAQAAAAAAAAAAAQIDBAUGBwgJCgv/xAC1EAACAQMDAgQDBQUEBAAAAX0BAgMABBEFEiExQQYTUWEHInEUMoGRoQgjQrHBFVLR8CQzYnKCCQoWFxgZGiUmJygpKjQ1Njc4OTpDREVGR0hJSlNUVVZXWFlaY2RlZmdoaWpzdHV2d3h5eoOEhYaHiImKkpOUlZaXmJmaoqOkpaanqKmqsrO0tba3uLm6wsPExcbHyMnK0tPU1dbX2Nna4eLj5OXm5+jp6vHy8/T19vf4+fr/2gAIAQEAAD8A/v4ooor/2Q==");
+  --hdr-st-decision:url("data:image/jpeg;base64,/9j/4AAQSkZJRgABAQAAAQABAAD/4QLDaHR0cDovL25zLmFkb2JlLmNvbS94YXAvMS4wLwA8eDp4bXBtZXRhIHhtbG5zOng9ImFkb2JlOm5zOm1ldGEvIiB4OnhtcHRrPSJBZG9iZSBYTVAgQ29yZSA1LjEuMiI+PHJkZjpSREYgeG1sbnM6cmRmPSJodHRwOi8vd3d3LnczLm9yZy8xOTk5LzAyLzIyLXJkZi1zeW50YXgtbnMjIj48cmRmOkRlc2NyaXB0aW9uIHhtbG5zOkNvbnRhaW5lcj0iaHR0cDovL25zLmdvb2dsZS5jb20vcGhvdG9zLzEuMC9jb250YWluZXIvIiB4bWxuczpJdGVtPSJodHRwOi8vbnMuZ29vZ2xlLmNvbS9waG90b3MvMS4wL2NvbnRhaW5lci9pdGVtLyIgeG1sbnM6aGRyZ209Imh0dHA6Ly9ucy5hZG9iZS5jb20vaGRyLWdhaW4tbWFwLzEuMC8iIGhkcmdtOlZlcnNpb249IjEuMCI+PENvbnRhaW5lcjpEaXJlY3Rvcnk+PHJkZjpTZXE+PHJkZjpsaSByZGY6cGFyc2VUeXBlPSJSZXNvdXJjZSI+PENvbnRhaW5lcjpJdGVtIEl0ZW06U2VtYW50aWM9IlByaW1hcnkiIEl0ZW06TWltZT0iaW1hZ2UvanBlZyIvPjwvcmRmOmxpPjxyZGY6bGkgcmRmOnBhcnNlVHlwZT0iUmVzb3VyY2UiPjxDb250YWluZXI6SXRlbSBJdGVtOlNlbWFudGljPSJHYWluTWFwIiBJdGVtOk1pbWU9ImltYWdlL2pwZWciIEl0ZW06TGVuZ3RoPSI5MTIiLz48L3JkZjpsaT48L3JkZjpTZXE+PC9Db250YWluZXI6RGlyZWN0b3J5PjwvcmRmOkRlc2NyaXB0aW9uPjwvcmRmOlJERj48L3g6eG1wbWV0YT4K/+IAInVybjppc286c3RkOmlzbzp0czoyMTQ5NjotMQAAAAAA/9sAQwABAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEB/8AAEQgAEAAQAwERAAIRAAMRAP/EAB8AAAEFAQEBAQEBAAAAAAAAAAABAgMEBQYHCAkKC//EALUQAAIBAwMCBAMFBQQEAAABfQECAwAEEQUSITFBBhNRYQcicRQygZGhCCNCscEVUtHwJDNicoIJChYXGBkaJSYnKCkqNDU2Nzg5OkNERUZHSElKU1RVVldYWVpjZGVmZ2hpanN0dXZ3eHl6g4SFhoeIiYqSk5SVlpeYmZqio6Slpqeoqaqys7S1tre4ubrCw8TFxsfIycrS09TV1tfY2drh4uPk5ebn6Onq8fLz9PX29/j5+v/iAFhNUEYATU0AKgAAAAgAA7AAAAcAAAAEMDEwMLABAAQAAAABAAAAArACAAcAAAAgAAAAMgAAAAAAAwAAAAAEpQAAAAAAAAAAAAAAAAAAA5AAAABwAAAAAP/aAAwDAQACAAMAAD8A/Siv04rx+iiiiiiiiiv/2f/Y/+EB4mh0dHA6Ly9ucy5hZG9iZS5jb20veGFwLzEuMC8APHg6eG1wbWV0YSB4bWxuczp4PSJhZG9iZTpuczptZXRhLyIgeDp4bXB0az0iQWRvYmUgWE1QIENvcmUgNS4xLjIiPjxyZGY6UkRGIHhtbG5zOnJkZj0iaHR0cDovL3d3dy53My5vcmcvMTk5OS8wMi8yMi1yZGYtc3ludGF4LW5zIyI+PHJkZjpEZXNjcmlwdGlvbiByZGY6YWJvdXQ9IiIgeG1sbnM6aGRyZ209Imh0dHA6Ly9ucy5hZG9iZS5jb20vaGRyLWdhaW4tbWFwLzEuMC8iIGhkcmdtOlZlcnNpb249IjEuMCIgaGRyZ206R2Fpbk1hcE1pbj0iMCIgaGRyZ206R2Fpbk1hcE1heD0iMi41ODQ5NiIgaGRyZ206R2FtbWE9IjEiIGhkcmdtOk9mZnNldFNEUj0iMCIgaGRyZ206T2Zmc2V0SERSPSIwIiBoZHJnbTpIRFJDYXBhY2l0eU1pbj0iMCIgaGRyZ206SERSQ2FwYWNpdHlNYXg9IjIuNTg0OTYiIGhkcmdtOkJhc2VSZW5kaXRpb25Jc0hEUj0iRmFsc2UiLz48L3JkZjpSREY+PC94OnhtcG1ldGE+Cv/iAFt1cm46aXNvOnN0ZDppc286dHM6MjE0OTY6LTEAAAAAAEAAAAAAAAAAAQClcAcAQAAAAAAAAAAAAAEApXAHAEAAAAAAAAEAAAABAAAAAAAAAAEAAAAAAAAAAf/gABBKRklGAAEBAAABAAEAAP/bAEMAAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAf/AAAsIABAAEAEBEQD/xAAfAAABBQEBAQEBAQAAAAAAAAAAAQIDBAUGBwgJCgv/xAC1EAACAQMDAgQDBQUEBAAAAX0BAgMABBEFEiExQQYTUWEHInEUMoGRoQgjQrHBFVLR8CQzYnKCCQoWFxgZGiUmJygpKjQ1Njc4OTpDREVGR0hJSlNUVVZXWFlaY2RlZmdoaWpzdHV2d3h5eoOEhYaHiImKkpOUlZaXmJmaoqOkpaanqKmqsrO0tba3uLm6wsPExcbHyMnK0tPU1dbX2Nna4eLj5OXm5+jp6vHy8/T19vf4+fr/2gAIAQEAAD8A/v4ooor/2Q==");
+  --hdr-st-research:url("data:image/jpeg;base64,/9j/4AAQSkZJRgABAQAAAQABAAD/4QLDaHR0cDovL25zLmFkb2JlLmNvbS94YXAvMS4wLwA8eDp4bXBtZXRhIHhtbG5zOng9ImFkb2JlOm5zOm1ldGEvIiB4OnhtcHRrPSJBZG9iZSBYTVAgQ29yZSA1LjEuMiI+PHJkZjpSREYgeG1sbnM6cmRmPSJodHRwOi8vd3d3LnczLm9yZy8xOTk5LzAyLzIyLXJkZi1zeW50YXgtbnMjIj48cmRmOkRlc2NyaXB0aW9uIHhtbG5zOkNvbnRhaW5lcj0iaHR0cDovL25zLmdvb2dsZS5jb20vcGhvdG9zLzEuMC9jb250YWluZXIvIiB4bWxuczpJdGVtPSJodHRwOi8vbnMuZ29vZ2xlLmNvbS9waG90b3MvMS4wL2NvbnRhaW5lci9pdGVtLyIgeG1sbnM6aGRyZ209Imh0dHA6Ly9ucy5hZG9iZS5jb20vaGRyLWdhaW4tbWFwLzEuMC8iIGhkcmdtOlZlcnNpb249IjEuMCI+PENvbnRhaW5lcjpEaXJlY3Rvcnk+PHJkZjpTZXE+PHJkZjpsaSByZGY6cGFyc2VUeXBlPSJSZXNvdXJjZSI+PENvbnRhaW5lcjpJdGVtIEl0ZW06U2VtYW50aWM9IlByaW1hcnkiIEl0ZW06TWltZT0iaW1hZ2UvanBlZyIvPjwvcmRmOmxpPjxyZGY6bGkgcmRmOnBhcnNlVHlwZT0iUmVzb3VyY2UiPjxDb250YWluZXI6SXRlbSBJdGVtOlNlbWFudGljPSJHYWluTWFwIiBJdGVtOk1pbWU9ImltYWdlL2pwZWciIEl0ZW06TGVuZ3RoPSI5MTIiLz48L3JkZjpsaT48L3JkZjpTZXE+PC9Db250YWluZXI6RGlyZWN0b3J5PjwvcmRmOkRlc2NyaXB0aW9uPjwvcmRmOlJERj48L3g6eG1wbWV0YT4K/+IAInVybjppc286c3RkOmlzbzp0czoyMTQ5NjotMQAAAAAA/9sAQwABAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEB/8AAEQgAEAAQAwERAAIRAAMRAP/EAB8AAAEFAQEBAQEBAAAAAAAAAAABAgMEBQYHCAkKC//EALUQAAIBAwMCBAMFBQQEAAABfQECAwAEEQUSITFBBhNRYQcicRQygZGhCCNCscEVUtHwJDNicoIJChYXGBkaJSYnKCkqNDU2Nzg5OkNERUZHSElKU1RVVldYWVpjZGVmZ2hpanN0dXZ3eHl6g4SFhoeIiYqSk5SVlpeYmZqio6Slpqeoqaqys7S1tre4ubrCw8TFxsfIycrS09TV1tfY2drh4uPk5ebn6Onq8fLz9PX29/j5+v/iAFhNUEYATU0AKgAAAAgAA7AAAAcAAAAEMDEwMLABAAQAAAABAAAAArACAAcAAAAgAAAAMgAAAAAAAwAAAAAEpQAAAAAAAAAAAAAAAAAAA5AAAABwAAAAAP/aAAwDAQACAAMAAD8A+8K+J6/Ziiiiiiiiiiv/2f/Y/+EB4mh0dHA6Ly9ucy5hZG9iZS5jb20veGFwLzEuMC8APHg6eG1wbWV0YSB4bWxuczp4PSJhZG9iZTpuczptZXRhLyIgeDp4bXB0az0iQWRvYmUgWE1QIENvcmUgNS4xLjIiPjxyZGY6UkRGIHhtbG5zOnJkZj0iaHR0cDovL3d3dy53My5vcmcvMTk5OS8wMi8yMi1yZGYtc3ludGF4LW5zIyI+PHJkZjpEZXNjcmlwdGlvbiByZGY6YWJvdXQ9IiIgeG1sbnM6aGRyZ209Imh0dHA6Ly9ucy5hZG9iZS5jb20vaGRyLWdhaW4tbWFwLzEuMC8iIGhkcmdtOlZlcnNpb249IjEuMCIgaGRyZ206R2Fpbk1hcE1pbj0iMCIgaGRyZ206R2Fpbk1hcE1heD0iMi41ODQ5NiIgaGRyZ206R2FtbWE9IjEiIGhkcmdtOk9mZnNldFNEUj0iMCIgaGRyZ206T2Zmc2V0SERSPSIwIiBoZHJnbTpIRFJDYXBhY2l0eU1pbj0iMCIgaGRyZ206SERSQ2FwYWNpdHlNYXg9IjIuNTg0OTYiIGhkcmdtOkJhc2VSZW5kaXRpb25Jc0hEUj0iRmFsc2UiLz48L3JkZjpSREY+PC94OnhtcG1ldGE+Cv/iAFt1cm46aXNvOnN0ZDppc286dHM6MjE0OTY6LTEAAAAAAEAAAAAAAAAAAQClcAcAQAAAAAAAAAAAAAEApXAHAEAAAAAAAAEAAAABAAAAAAAAAAEAAAAAAAAAAf/gABBKRklGAAEBAAABAAEAAP/bAEMAAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAf/AAAsIABAAEAEBEQD/xAAfAAABBQEBAQEBAQAAAAAAAAAAAQIDBAUGBwgJCgv/xAC1EAACAQMDAgQDBQUEBAAAAX0BAgMABBEFEiExQQYTUWEHInEUMoGRoQgjQrHBFVLR8CQzYnKCCQoWFxgZGiUmJygpKjQ1Njc4OTpDREVGR0hJSlNUVVZXWFlaY2RlZmdoaWpzdHV2d3h5eoOEhYaHiImKkpOUlZaXmJmaoqOkpaanqKmqsrO0tba3uLm6wsPExcbHyMnK0tPU1dbX2Nna4eLj5OXm5+jp6vHy8/T19vf4+fr/2gAIAQEAAD8A/v4ooor/2Q==");
+}
+[data-b="built"]{--hdr-b:var(--hdr-st-built)} [data-b="partial"]{--hdr-b:var(--hdr-st-partial)} [data-b="ready"]{--hdr-b:var(--hdr-st-ready)}
+[data-b="wait-small"]{--hdr-b:var(--hdr-st-small)} [data-b="wait-substantial"]{--hdr-b:var(--hdr-st-big)}
+[data-b="wait-external"]{--hdr-b:var(--hdr-st-external)} [data-b="wait-decision"]{--hdr-b:var(--hdr-st-decision)}
+[data-b="wait-research"]{--hdr-b:var(--hdr-st-research)}
+[data-b="partial"]{--hdr-bd:var(--hdr-bd-partial)} [data-b="ready"]{--hdr-bd:var(--hdr-bd-ready)}
+[data-b="wait-small"]{--hdr-bd:var(--hdr-bd-small)} [data-b="wait-substantial"]{--hdr-bd:var(--hdr-bd-big)}
+[data-b="wait-external"]{--hdr-bd:var(--hdr-bd-external)} [data-b="wait-decision"]{--hdr-bd:var(--hdr-bd-decision)}
+[data-b="wait-research"]{--hdr-bd:var(--hdr-bd-research)}
+/* the page's own headlines: pure white, ten times */
+main>section>h1,main>section>h2{--hdr:var(--hdr-white-10)}
+/* the product's accent, lit: remade with hdr_swatch.py whenever --c-accent changes */
+.app{--c-hdr:url("data:image/jpeg;base64,/9j/4AAQSkZJRgABAQAAAQABAAD/4QLDaHR0cDovL25zLmFkb2JlLmNvbS94YXAvMS4wLwA8eDp4bXBtZXRhIHhtbG5zOng9ImFkb2JlOm5zOm1ldGEvIiB4OnhtcHRrPSJBZG9iZSBYTVAgQ29yZSA1LjEuMiI+PHJkZjpSREYgeG1sbnM6cmRmPSJodHRwOi8vd3d3LnczLm9yZy8xOTk5LzAyLzIyLXJkZi1zeW50YXgtbnMjIj48cmRmOkRlc2NyaXB0aW9uIHhtbG5zOkNvbnRhaW5lcj0iaHR0cDovL25zLmdvb2dsZS5jb20vcGhvdG9zLzEuMC9jb250YWluZXIvIiB4bWxuczpJdGVtPSJodHRwOi8vbnMuZ29vZ2xlLmNvbS9waG90b3MvMS4wL2NvbnRhaW5lci9pdGVtLyIgeG1sbnM6aGRyZ209Imh0dHA6Ly9ucy5hZG9iZS5jb20vaGRyLWdhaW4tbWFwLzEuMC8iIGhkcmdtOlZlcnNpb249IjEuMCI+PENvbnRhaW5lcjpEaXJlY3Rvcnk+PHJkZjpTZXE+PHJkZjpsaSByZGY6cGFyc2VUeXBlPSJSZXNvdXJjZSI+PENvbnRhaW5lcjpJdGVtIEl0ZW06U2VtYW50aWM9IlByaW1hcnkiIEl0ZW06TWltZT0iaW1hZ2UvanBlZyIvPjwvcmRmOmxpPjxyZGY6bGkgcmRmOnBhcnNlVHlwZT0iUmVzb3VyY2UiPjxDb250YWluZXI6SXRlbSBJdGVtOlNlbWFudGljPSJHYWluTWFwIiBJdGVtOk1pbWU9ImltYWdlL2pwZWciIEl0ZW06TGVuZ3RoPSI5MTIiLz48L3JkZjpsaT48L3JkZjpTZXE+PC9Db250YWluZXI6RGlyZWN0b3J5PjwvcmRmOkRlc2NyaXB0aW9uPjwvcmRmOlJERj48L3g6eG1wbWV0YT4K/+IAInVybjppc286c3RkOmlzbzp0czoyMTQ5NjotMQAAAAAA/9sAQwABAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEB/8AAEQgAEAAQAwERAAIRAAMRAP/EAB8AAAEFAQEBAQEBAAAAAAAAAAABAgMEBQYHCAkKC//EALUQAAIBAwMCBAMFBQQEAAABfQECAwAEEQUSITFBBhNRYQcicRQygZGhCCNCscEVUtHwJDNicoIJChYXGBkaJSYnKCkqNDU2Nzg5OkNERUZHSElKU1RVVldYWVpjZGVmZ2hpanN0dXZ3eHl6g4SFhoeIiYqSk5SVlpeYmZqio6Slpqeoqaqys7S1tre4ubrCw8TFxsfIycrS09TV1tfY2drh4uPk5ebn6Onq8fLz9PX29/j5+v/iAFhNUEYATU0AKgAAAAgAA7AAAAcAAAAEMDEwMLABAAQAAAABAAAAArACAAcAAAAgAAAAMgAAAAAAAwAAAAAEpQAAAAAAAAAAAAAAAAAAA5AAAABwAAAAAP/aAAwDAQACAAMAAD8A9Yr6or8p6KKKKKKKKK//2f/Y/+EB4mh0dHA6Ly9ucy5hZG9iZS5jb20veGFwLzEuMC8APHg6eG1wbWV0YSB4bWxuczp4PSJhZG9iZTpuczptZXRhLyIgeDp4bXB0az0iQWRvYmUgWE1QIENvcmUgNS4xLjIiPjxyZGY6UkRGIHhtbG5zOnJkZj0iaHR0cDovL3d3dy53My5vcmcvMTk5OS8wMi8yMi1yZGYtc3ludGF4LW5zIyI+PHJkZjpEZXNjcmlwdGlvbiByZGY6YWJvdXQ9IiIgeG1sbnM6aGRyZ209Imh0dHA6Ly9ucy5hZG9iZS5jb20vaGRyLWdhaW4tbWFwLzEuMC8iIGhkcmdtOlZlcnNpb249IjEuMCIgaGRyZ206R2Fpbk1hcE1pbj0iMCIgaGRyZ206R2Fpbk1hcE1heD0iMi41ODQ5NiIgaGRyZ206R2FtbWE9IjEiIGhkcmdtOk9mZnNldFNEUj0iMCIgaGRyZ206T2Zmc2V0SERSPSIwIiBoZHJnbTpIRFJDYXBhY2l0eU1pbj0iMCIgaGRyZ206SERSQ2FwYWNpdHlNYXg9IjIuNTg0OTYiIGhkcmdtOkJhc2VSZW5kaXRpb25Jc0hEUj0iRmFsc2UiLz48L3JkZjpSREY+PC94OnhtcG1ldGE+Cv/iAFt1cm46aXNvOnN0ZDppc286dHM6MjE0OTY6LTEAAAAAAEAAAAAAAAAAAQClcAcAQAAAAAAAAAAAAAEApXAHAEAAAAAAAAEAAAABAAAAAAAAAAEAAAAAAAAAAf/gABBKRklGAAEBAAABAAEAAP/bAEMAAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAf/AAAsIABAAEAEBEQD/xAAfAAABBQEBAQEBAQAAAAAAAAAAAQIDBAUGBwgJCgv/xAC1EAACAQMDAgQDBQUEBAAAAX0BAgMABBEFEiExQQYTUWEHInEUMoGRoQgjQrHBFVLR8CQzYnKCCQoWFxgZGiUmJygpKjQ1Njc4OTpDREVGR0hJSlNUVVZXWFlaY2RlZmdoaWpzdHV2d3h5eoOEhYaHiImKkpOUlZaXmJmaoqOkpaanqKmqsrO0tba3uLm6wsPExcbHyMnK0tPU1dbX2Nna4eLj5OXm5+jp6vHy8/T19vf4+fr/2gAIAQEAAD8A/v4ooor/2Q==");--hdr:var(--c-hdr)}
+[data-hdr="good"]{--hdr:var(--hdr-good)} [data-hdr="warn"]{--hdr:var(--hdr-warn)} [data-hdr="white"]{--hdr:var(--hdr-white)}
+html.no-hdr{dynamic-range-limit:standard}
+/* the soft setting is the browser's own: the same swatches, held to a part of the display's headroom */
+html.hdr-soft{dynamic-range-limit:constrained}
+html.hdr-on .hdr:not(svg *){background:var(--hdr,var(--hdr-accent)) 0 0/100% 100% no-repeat}
+/* A word is lit as a line is: a fill over it, cut to its shape. A background clipped to text is the obvious way
+   and was not lit on the display this was looked at, where a fill under a mask was; the script draws the mask. */
+.hdr-word{display:none;position:absolute;inset:0;pointer-events:none;background:var(--hdr-bd,var(--hdr-b,var(--hdr,var(--hdr-white)))) 0 0/100% 100% no-repeat;
+  -webkit-mask:var(--m) left top/var(--mw) var(--mh) no-repeat;mask:var(--m) left top/var(--mw) var(--mh) no-repeat}
+html.hdr-on .hdr-word{display:block}
+html.hdr-on [data-lit]{position:relative;-webkit-text-fill-color:transparent}
+/* a line of an SVG cannot take a background, so the script lays one over it, cut to the line's own shape */
+.hdr-layer{display:none;position:absolute;inset:0;pointer-events:none;background:var(--hdr,var(--hdr-accent)) 0 0/100% 100% no-repeat;
+  -webkit-mask:var(--m) center/100% 100% no-repeat;mask:var(--m) center/100% 100% no-repeat}
+html.hdr-on .hdr-layer{display:block}
+/* the meter bars and the badges, in their states' colours: a cut item has no light */
+html.hdr-on .bar i{background:var(--hdr-b,var(--c)) 0 0/100% 100% no-repeat}
+/* A lit fill must have square corners: an element with a border-radius and an HDR background is left plain, the same
+   swatch lighting a square one beside it. So the round dot clips a square fill, which is lit. */
+html.hdr-on .st:not([data-b="cut"]) .dot::before{content:"";position:absolute;inset:0;background:var(--hdr-bd,var(--hdr-b,currentColor)) 0 0/100% 100% no-repeat}
+
+/* ── the mockups: the product's chrome, drawn from the product's tokens ─────────────────────────────
+   A kit for the furniture every desktop program has: a window, bars, panes, an inspector's controls, a
+   menu, a dialog, a status bar. What is the product's own (a timeline, a canvas, a score) is drawn beside
+   these with inline SVG. Everything takes its colour from the --c- tokens above. */
+.app{background:var(--c-bg);border:1px solid var(--rule);border-radius:8px;color:var(--c-ink);font:12px/1.45 var(--c-font);
+  user-select:none;position:relative}
+/* No overflow:hidden on the window: it would clip every tooltip and flyout that reaches past the frame.
+   The corners come from the first and last rows. */
+.app>*:first-child,.app>[data-use]:first-child>*:first-child{border-radius:7px 7px 0 0}
+.app>*:last-child,.app>[data-use]:last-child>*:last-child{border-radius:0 0 7px 7px}
+.app [data-use]{display:contents}
+.app .titlebar{display:flex;align-items:center;gap:8px;height:30px;padding:0 0 0 11px;background:var(--c-bg2);
+  border-bottom:1px solid var(--c-line);font-size:12px;color:var(--c-ink2)}
+.app .titlebar .name{color:var(--c-ink)}
+.app .titlebar .win{margin-left:auto;display:flex}
+.app .titlebar .win span{width:42px;height:30px;display:grid;place-items:center;color:var(--c-ink3);font-size:11px}
+.app .menubar{display:flex;align-items:center;flex-wrap:wrap;padding:2px 4px;background:var(--c-bg);
+  border-bottom:1px solid var(--c-line);font-size:11.5px}
+.app .menubar>span{padding:3px 9px;border-radius:4px}
+.app .menubar>span.on{background:color-mix(in srgb,var(--c-ink) 12%,transparent)}
+.app .toolbar{display:flex;align-items:center;gap:3px;padding:5px 9px;background:var(--c-bg2);border-bottom:1px solid var(--c-line)}
+.app .toolbar .grow,.app .statusbar .grow,.app .panehead .grow,.app .insec .h .grow{flex:1}
+.app .tb{display:flex;align-items:center;gap:6px;padding:5px 9px;border-radius:4px;color:var(--c-ink2);white-space:nowrap}
+.app .tb svg{width:15px;height:15px}
+.app .tb.on{background:var(--c-bg3);color:var(--c-ink)}
+.app .sep{width:1px;height:18px;background:var(--c-line);margin:0 5px;flex:none}
+.app .cols{display:grid;grid-template-columns:190px minmax(0,1fr) 220px;min-height:280px}
+.app .cols.two{grid-template-columns:190px minmax(0,1fr)}
+@media(max-width:820px){.app .cols,.app .cols.two{grid-template-columns:minmax(0,1fr)}}
+.app .pane{background:var(--c-bg);border-right:1px solid var(--c-line);min-width:0}
+.app .pane.r{border-right:0;border-left:1px solid var(--c-line);background:var(--c-bg2)}
+.app .panehead{display:flex;align-items:center;gap:6px;padding:5px 9px;background:var(--c-bg2);border-bottom:1px solid var(--c-line);
+  font-size:9.5px;letter-spacing:.11em;text-transform:uppercase;color:var(--c-ink3);font-weight:600}
+.app .pane.r .panehead{background:var(--c-bg3)}
+.app .panebody{padding:7px 9px}
+.app .list{font-size:11.5px;color:var(--c-ink2)}
+.app .list>div{padding:3px 6px;display:flex;gap:7px;align-items:center;border-radius:3px}
+.app .list>div.on{background:var(--c-bg3);color:var(--c-ink)}
+.app .list .n{margin-left:auto;font:9.5px var(--c-mono);color:var(--c-ink3);white-space:nowrap}
+.app .viewer{background:var(--c-sunk);position:relative;min-height:220px;min-width:0;display:flex;flex-direction:column}
+.app .viewer .vbody{flex:1;position:relative;padding:12px}
+.app .insec{border-bottom:1px solid var(--c-line)}
+.app .insec .h{display:flex;align-items:center;gap:7px;padding:6px 9px;background:var(--c-bg3);color:var(--c-ink);font-weight:600;font-size:11px}
+.app .insec .c{padding:7px 9px}
+.app .row{display:grid;grid-template-columns:1fr 70px;gap:6px;align-items:center;margin-bottom:5px}
+.app .row label{color:var(--c-ink2);font-size:11px}
+.app .val{font:10.5px var(--c-mono);background:var(--c-sunk);border:1px solid var(--c-line);border-radius:3px;padding:2px 6px;
+  text-align:right;color:var(--c-ink)}
+.app .trk{position:relative;height:3px;background:var(--c-sunk);border-radius:2px;margin:8px 0}
+.app .trk i{position:absolute;left:0;top:0;bottom:0;background:var(--c-accent);border-radius:2px}
+.app .trk b{position:absolute;top:50%;width:10px;height:10px;margin:-5px 0 0 -5px;border-radius:50%;background:var(--c-ink)}
+.app .cb{display:flex;gap:7px;align-items:center;margin:5px 0;color:var(--c-ink2);font-size:11px}
+.app .cb i{width:11px;height:11px;border:1px solid var(--c-line);border-radius:2px;background:var(--c-sunk);flex:none;position:relative}
+.app .cb i.on{background:var(--c-accent);border-color:var(--c-accent)}
+.app .cb i.on::after{content:"";position:absolute;left:3px;top:.5px;width:2.5px;height:6px;border:solid var(--c-on-accent);
+  border-width:0 2px 2px 0;transform:rotate(42deg)}
+.app .seg{display:flex;background:var(--c-sunk);border-radius:4px;padding:2px;gap:2px}
+.app .seg span{flex:1;text-align:center;font-size:10.5px;padding:3px 4px;border-radius:3px;color:var(--c-ink3)}
+.app .seg span.on{background:var(--c-accent);color:var(--c-on-accent);font-weight:600}
+.app .btn{display:inline-block;padding:3px 12px;border:1px solid color-mix(in srgb,var(--c-ink) 22%,transparent);
+  border-radius:4px;color:var(--c-ink);font-size:11.5px}
+.app .btn.primary{background:var(--c-accent);border-color:var(--c-accent);color:var(--c-on-accent);font-weight:600}
+.app .hint{font-size:10px;color:var(--c-ink3);line-height:1.45;margin:5px 0 0}
+.app .hint.w{color:var(--c-warn)} .app .hint.g{color:var(--c-good)}
+.app .statusbar{display:flex;align-items:center;gap:12px;padding:4px 10px;background:var(--c-bg2);border-top:1px solid var(--c-line);
+  font-size:10.5px;color:var(--c-ink3)}
+.app .statusbar b{color:var(--c-ink2);font-weight:400}
+.app .meterbar{width:120px;height:4px;border-radius:2px;background:var(--c-sunk);overflow:hidden}
+.app .meterbar i{display:block;height:100%;background:var(--c-accent)}
+.app .flyout{position:absolute;min-width:220px;background:var(--c-bg3);border:1px solid color-mix(in srgb,var(--c-ink) 10%,transparent);
+  border-radius:8px;padding:4px;box-shadow:0 8px 24px #0000006e;z-index:2}
+.app .flyout>div{display:flex;align-items:center;height:28px;border-radius:4px;padding:0 14px 0 30px;white-space:nowrap}
+.app .flyout>div.on{background:color-mix(in srgb,var(--c-ink) 8%,transparent)}
+.app .flyout>div.off{color:var(--c-ink3)}
+.app .flyout>div .k{margin-left:auto;padding-left:36px;color:var(--c-ink2);font-size:11.5px}
+.app .flyout hr{border:0;height:1px;background:color-mix(in srgb,var(--c-ink) 10%,transparent);margin:4px -4px}
+.app .dialog{margin:26px auto;width:min(420px,92%);background:var(--c-bg2);border:1px solid var(--c-line);border-radius:8px;
+  box-shadow:0 10px 30px #0000007a}
+.app .dialog .dh{padding:9px 14px;border-bottom:1px solid var(--c-line);font-size:12.5px;color:var(--c-ink)}
+.app .dialog .db{padding:12px 14px}
+.app .dialog .df{display:flex;justify-content:flex-end;gap:8px;padding:10px 14px;border-top:1px solid var(--c-line)}
+/* Numbered callouts sit inside the element they point at, so they cannot drift when the figure reflows. */
+.cl{display:inline-grid;place-items:center;width:14px;height:14px;border-radius:50%;flex:none;background:var(--c-warn,#E0776B);
+  color:#0B0E10;font:700 8.5px var(--mono)}
+.clkey{list-style:none;padding:0;margin:11px 0 0;display:grid;gap:5px;font-size:12px;color:var(--ink2);max-width:80ch}
+.clkey li{display:grid;grid-template-columns:16px minmax(0,1fr);gap:8px;align-items:start;margin:0}
+/* A control bound to an item wears the item's state: what is not built is drawn, and dimmed. The rail's
+   switch rings every bound control in its state's colour. */
+.app [data-b]{cursor:pointer}
+.app [data-b^="wait"],.app [data-b="ready"],.app [data-b="cut"]{opacity:.42}
+.app [data-b="cut"]{text-decoration:line-through}
+html.marks .app [data-b]{opacity:1;outline:1.5px solid var(--c);outline-offset:1px;border-radius:3px}
+.app .bad{outline:2px dashed var(--c-warn)}
+/* Beside a mockup, the build as its own tests render it. */
+.actual{margin-top:10px;border:1px solid var(--rule);border-radius:8px;overflow:hidden;background:var(--sunk)}
+.actual img{display:block;width:100%;height:auto}
+.actual p{margin:0;padding:6px 12px;font:11px var(--mono);color:var(--ink3)}
+figure.mock>button.tool{width:auto;margin-top:8px}
+/* icons, as a vocabulary */
+.icons{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:6px;margin:14px 0}
+.icons div{display:flex;gap:9px;align-items:center;padding:6px 9px;border:1px solid var(--rule2);border-radius:5px;font-size:12.5px;color:var(--ink2)}
+.icons div svg{width:18px;height:18px;color:var(--ink);display:block}
+/* in the dark theme on an HDR display, each icon here is also lit: pure white at ten times, a fill over it cut to its shape */
+.ico{position:relative;display:inline-block;width:var(--s,18px);height:var(--s,18px);flex:none}
+.ico svg{display:block}
+.rail .ico{align-self:center}
+.icons div code{margin-left:auto;font-size:10px;color:var(--ink3);background:none;padding:0}
+noscript p{padding:10px 14px;border:1px solid var(--warn);border-radius:6px;color:var(--warn)}
+@media print{nav.rail,#card,.tip,.filters,button.tool{display:none!important}.shell{display:block}main{max-width:none;padding:0}}
+</style>
+</head>
+<body>
+
+<!-- The icon vocabulary: one <symbol> an icon, 24x24, one stroke weight, each with a <title> saying what it means.
+     The single source: `spec.py export icons` writes each as a file for the product, and a test of the product's
+     holds the two equal. A mockup draws one with <svg><use href="#i-name"/></svg>. -->
+<svg width="0" height="0" style="position:absolute" aria-hidden="true"><defs>
+<!-- example:begin -->
+<symbol id="i-library" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><title>Library</title><path d="M4 5h4v14H4zM10 5h4v14h-4zM16.5 6.5l3.5-1 3 13-3.5 1z"/></symbol>
+<symbol id="i-edit" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><title>Edit</title><path d="M4 20l1-4L16.5 4.5a2 2 0 0 1 3 3L8 19z"/><path d="M14.5 6.5l3 3"/></symbol>
+<symbol id="i-import" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><title>Import</title><path d="M12 4v10M8 10l4 4 4-4M5 19h14"/></symbol>
+<symbol id="i-export" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><title>Export</title><path d="M12 15V5M8 9l4-4 4 4M5 19h14"/></symbol>
+<symbol id="i-split" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><title>Split</title><path d="M3 12h7M14 12h7M12 5v14"/></symbol>
+<symbol id="i-simplify" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><title>Simplify</title><path d="M3 17l4-7 3 3 4-8 3 6 4-3"/><path d="M3 21h18" opacity=".45"/></symbol>
+<symbol id="i-undo" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><title>Undo</title><path d="M8 8H4V4M4 8c2-3 5-4 8-4a8 8 0 1 1-7.5 11"/></symbol>
+<symbol id="i-fit" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><title>Fit the track to the view</title><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/></symbol>
+<symbol id="i-stop" viewBox="0 0 24 24" fill="currentColor"><title>Stop</title><rect x="6" y="6" width="12" height="12" rx="1.5"/></symbol>
+<symbol id="i-road" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><title>Snap to roads</title><path d="M8 20L10 4M16 20L14 4M12 6v2M12 11v2M12 16v2"/></symbol>
+<!-- example:end -->
+</defs></svg>
+
+<!-- The document's own icons, for its rail: not the product's, and not exported. A section names one with
+     data-icon="d-name", or one of the product's with data-icon="i-name". -->
+<svg width="0" height="0" style="position:absolute" aria-hidden="true"><defs>
+<symbol id="d-progress" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M4 19h16M7 15v-4M12 15V6M17 15v-7"/></symbol>
+<symbol id="d-principles" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M5 6h14M5 12h14M5 18h9"/><circle cx="18.5" cy="18" r="1" fill="currentColor" stroke="none"/></symbol>
+<symbol id="d-anatomy" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><rect x="3.5" y="4.5" width="17" height="15" rx="2"/><path d="M3.5 9h17M9 9v10.5M16 9v10.5"/></symbol>
+<symbol id="d-surface" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><rect x="3.5" y="4.5" width="17" height="15" rx="2"/><path d="M3.5 9h17"/></symbol>
+<symbol id="d-cross" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3.5l8 4.5-8 4.5-8-4.5z"/><path d="M4 12.5l8 4.5 8-4.5M4 16.5l8 4.5 8-4.5" opacity=".6"/></symbol>
+<symbol id="d-walk" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><circle cx="5.5" cy="18" r="2"/><circle cx="18.5" cy="6" r="2"/><path d="M7.5 18H14a3 3 0 0 0 0-6h-4a3 3 0 0 1 0-6h6.5"/></symbol>
+<symbol id="d-build" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M9.5 4C7 4 7 7 7 8.5S6.5 11 4.5 12c2 1 2.5 2 2.5 3.5S7 20 9.5 20"/><path d="M14.5 4C17 4 17 7 17 8.5s.5 2.5 2.5 3.5c-2 1-2.5 2-2.5 3.5S17 20 14.5 20"/></symbol>
+<symbol id="d-lessons" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M12 4l9 15.5H3z"/><path d="M12 10v4.5M12 17v.01"/></symbol>
+<symbol id="d-icons" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><circle cx="7.5" cy="7.5" r="3.2"/><rect x="13.5" y="4.3" width="6.4" height="6.4" rx="1"/><path d="M7.5 13.5l3.6 6.3H3.9z"/><path d="M13.5 16.7h6.4M16.7 13.5v6.4"/></symbol>
+<symbol id="d-keys" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="6.5" width="18" height="11" rx="2"/><path d="M7 10.5h.01M10.3 10.5h.01M13.7 10.5h.01M17 10.5h.01M8 14h8"/></symbol>
+<symbol id="d-inventory" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M4 6.5l1.5 1.5L8 5.5M4 12.5l1.5 1.5L8 11.5M4 18.5l1.5 1.5L8 17.5M11.5 7h8.5M11.5 13h8.5M11.5 19h8.5"/></symbol>
+<symbol id="d-roadmap" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M6 21V4M6 5h11l-2.5 3.5L17 12H6"/></symbol>
+<symbol id="d-history" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="8"/><path d="M12 7.5V12l3 2"/></symbol>
+<symbol id="d-marks" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M12 3v3M12 18v3M3 12h3M18 12h3"/></symbol>
+<symbol id="d-fold" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M6 9l6 6 6-6"/></symbol>
+<symbol id="d-hdr" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3.6" fill="currentColor" stroke="none"/><path d="M12 3v2.5M12 18.5V21M3 12h2.5M18.5 12H21M5.6 5.6l1.8 1.8M16.6 16.6l1.8 1.8M5.6 18.4l1.8-1.8M16.6 7.4l1.8-1.8"/></symbol>
+<symbol id="d-theme" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="8"/><path d="M12 4v16a8 8 0 0 0 0-16z" fill="currentColor" stroke="none"/></symbol>
+</defs></svg>
+
+<!-- The chrome every mockup shares, written once. A mockup takes one with
+       <div data-use="t-top" data-on="library" data-set-doc="Col du Galibier.gpx"></div>
+     data-on lights the parts it names (data-part), data-off dims them, and data-set-NAME fills data-slot="NAME". -->
+<!-- example:begin -->
+<template id="t-top">
+  <div class="titlebar"><svg><use href="#i-road"/></svg><span class="name">Trackbench</span><span data-slot="doc"></span>
+    <span class="win"><span>—</span><span>▢</span><span>✕</span></span></div>
+  <div class="menubar"><span>File</span><span>Edit</span><span>Track</span><span>View</span><span>Help</span></div>
+  <div class="toolbar">
+    <span class="tb" data-part="library" data-act="view.library"><svg><use href="#i-library"/></svg>Library</span>
+    <span class="tb" data-part="edit" data-act="view.edit"><svg><use href="#i-edit"/></svg>Edit</span>
+    <span class="sep"></span>
+    <span class="tb" data-act="app.import"><svg><use href="#i-import"/></svg></span>
+    <span class="tb" data-act="app.export"><svg><use href="#i-export"/></svg></span>
+    <span class="grow"></span>
+    <span class="tb" data-act="edit.undo"><svg><use href="#i-undo"/></svg></span>
+  </div>
+</template>
+<template id="t-status">
+  <div class="statusbar"><b data-slot="left">3 tracks · 214.6 km</b><span class="grow"></span><span data-slot="right">WGS 84</span></div>
+</template>
+<!-- example:end -->
+
+<div class="shell">
+<nav class="rail" aria-label="Sections">
+  <div class="brand">Trackbench</div>
+  <div class="brandsub">Interface specification</div>
+  <div class="meter" id="rail-meter"></div>
+  <div id="rail-nav"></div>
+  <div class="tools">
+    <button class="tool" type="button" id="tool-marks" aria-pressed="false"><svg><use href="#d-marks"/></svg><span class="lab">Mark what is built on the mockups</span></button>
+    <button class="tool" type="button" id="tool-folds" aria-pressed="false"><svg><use href="#d-fold"/></svg><span class="lab">Unfold every fold</span></button>
+    <button class="tool" type="button" id="tool-theme"><svg><use href="#d-theme"/></svg><span class="lab">Theme: as the system</span></button>
+    <button class="tool" type="button" id="tool-hdr" aria-pressed="true" hidden><svg><use href="#d-hdr"/></svg><span class="lab">HDR: full</span></button>
+  </div>
+</nav>
+
+<main>
+<noscript><p>This page computes its inventory, its roadmap and its progress from the data at its end. With scripts off it
+shows the prose and the mockups only.</p></noscript>
+
+<!-- ════ WHERE IT STANDS ════ computed; write nothing here but the lede ══════════════════════════════════ -->
+<section id="progress" data-icon="d-progress" data-group="Where it stands" data-title="Progress">
+<!-- GUIDE: the h1 names the product. The lede is one or two sentences: what it is, for whom, and the one thing it
+     must never fail to do. Everything under it in this section is computed from the registry and the history. -->
+<h1>Trackbench</h1>
+<!-- example:begin -->
+<p class="lede">A desktop editor for recorded GPS tracks: import a ride, cut away what is not the ride, and export
+it — with every edit saying what it cost the track in distance and in climb.</p>
+<!-- example:end -->
+<div id="view-progress"></div>
+</section>
+
+<!-- ════ FRONT MATTER ════════════════════════════════════════════════════════════════════════════════════ -->
+<section id="principles" data-icon="d-principles" data-group="Front matter" data-title="Principles">
+<h2>Principles</h2>
+<!-- GUIDE: four to seven decisions that will settle arguments later, each a card: a sentence that could be false
+     for another product, then why, with the evidence it comes from (a measurement, a fault the last version shipped,
+     what its people already have in their hands). A principle nobody could disagree with decides nothing. -->
+<!-- example:begin -->
+<div class="cards">
+  <div class="card"><h5>An edit says what it cost</h5><p>Every operation that moves or removes points shows the
+    distance and the climb before and after. Simplifying at 10&nbsp;m keeps a 114&nbsp;km ride within 0.3% of its
+    length and loses a fifth of its climb, and a person who is not told will find out from somebody else.</p></div>
+  <div class="card"><h5>The map never waits</h5><p>A track of a day's riding is 40&nbsp;000 points. Anything that
+    reads all of them runs off the frame, reports, and can be stopped; panning stays at the frame rate while it
+    does.</p></div>
+  <div class="card"><h5>Nothing is hidden for being unbuilt</h5><p>A control the engine cannot honour yet is drawn,
+    dimmed, and says what it waits for. A vocabulary with a visible hole is more honest than one that pretends to be
+    complete.</p></div>
+</div>
+<!-- example:end -->
+</section>
+
+<section id="anatomy" data-icon="d-anatomy" data-group="Front matter" data-title="Anatomy of the window">
+<h2>Anatomy of the window</h2>
+<!-- GUIDE: the frame, drawn once, with every region named: what never moves from one surface to the next, what
+     varies, and how a person gets from one surface to another. State the smallest window, and the order in which
+     regions give way as it shrinks. The mockup is the whole window on its most characteristic surface, with
+     numbered callouts inside the regions they name. -->
+<!-- example:begin -->
+<p>One frame and two surfaces. The bars at the top and the status bar never move; the three columns under them keep
+their places and change their contents. Below 880 × 560 nothing squeezes further and the frame scrolls.</p>
+<figure class="mock">
+<div class="app">
+  <div data-use="t-top" data-on="library" data-set-doc=" — Galibier week"></div>
+  <div class="cols">
+    <div class="pane"><div class="panehead"><span class="cl">1</span>Tracks</div>
+      <div class="panebody"><div class="list">
+        <div class="on">Col du Galibier<span class="n">114.2 km</span></div>
+        <div>Lautaret, the back road<span class="n">62.9 km</span></div>
+        <div>Recovery spin<span class="n">37.5 km</span></div>
+      </div></div></div>
+    <div class="viewer"><div class="vbody"><span class="cl">2</span>
+      <svg viewBox="0 0 400 190" style="position:absolute;inset:0;width:100%;height:100%" preserveAspectRatio="none" aria-hidden="true">
+        <path class="hdr" d="M20 150C70 120 80 60 130 70s60 70 110 50 60-80 140-90" fill="none" stroke="var(--c-accent)" stroke-width="2" vector-effect="non-scaling-stroke"/></svg>
+    </div></div>
+    <div class="pane r"><div class="panehead"><span class="cl">3</span>Inspector</div>
+      <div class="insec"><div class="h">Col du Galibier</div><div class="c">
+        <div class="row"><label>Distance</label><span class="val">114.2 km</span></div>
+        <div class="row"><label>Climb</label><span class="val">2 961 m</span></div>
+        <div class="row"><label>Points</label><span class="val">38 204</span></div></div></div></div>
+  </div>
+  <div data-use="t-status"></div>
+</div>
+<ul class="clkey">
+  <li><span class="cl">1</span><span><b>The browser</b> lists what there is to choose. It gives way first, into a drawer.</span></li>
+  <li><span class="cl">2</span><span><b>The viewer</b> is the map, and takes every point the window gains.</span></li>
+  <li><span class="cl">3</span><span><b>The inspector</b> says what the selection is, in numbers with their units.</span></li>
+</ul>
+<figcaption><b>The frame, on the Library.</b> Hover any control: every icon carries its name, and its key where it has one.</figcaption>
+</figure>
+<!-- example:end -->
+</section>
+
+<!-- ════ SURFACES ════ one section a surface: a page, a mode, a workspace, a dialog with a life of its own ═
+     GUIDE: copy this shape for each.
+
+     <section id="s-NAME" data-icon="i-ITS-ICON" data-group="Surfaces" data-title="NAME" data-area="AREA-ID">
+       <h2>NAME</h2>
+       <p>The thesis: what a person comes here to do, and what this surface knows that no other does.</p>
+       <figure class="mock" data-actual="shots/NAME.png"> … the whole window in its most telling state, real content … </figure>
+       <h3>What a person can do here</h3>
+       <div data-items-of="AREA-ID"></div>        (the registry's items for this area, with their state: never a typed list)
+       <h3>…</h3> one sub-section for each thing that needs more than its row: a control's table (control, widget,
+       range, default, what it changes), the states that matter (empty, working, refused, the smallest window),
+       and the rule that settles the hard case.
+     </section>
+
+     What should draw the eye first on an HDR display takes class="hdr": the playhead, the line being edited,
+     a meter that is running. Two or three things a surface, or none of them is the first.
+
+     A control in a mockup is bound to what it does: data-act="ACTION" takes its name and its key from the key
+     table, data-item="ITEM" takes its state from the registry, and data-tip="…" says anything this one state adds. -->
+<!-- example:begin -->
+<section id="s-library" data-icon="i-library" data-group="Surfaces" data-title="Library" data-area="library">
+<h2>Library</h2>
+<p>Where tracks arrive and are chosen. It answers one question before any editing: which of these is the ride.</p>
+<h3>What a person can do here</h3>
+<div data-items-of="library"></div>
+</section>
+
+<section id="s-edit" data-icon="i-edit" data-group="Surfaces" data-title="Edit" data-area="edit">
+<h2>Edit</h2>
+<p>One track, its profile under it, and the three operations that change where it goes. Each shows its cost while the
+pointer is still down.</p>
+<figure class="mock">
+<div class="app">
+  <div data-use="t-top" data-on="edit" data-set-doc=" — Col du Galibier"></div>
+  <div class="cols two" style="grid-template-columns:minmax(0,1fr) 230px">
+    <div class="viewer"><div class="vbody">
+      <svg viewBox="0 0 400 190" style="position:absolute;inset:0;width:100%;height:100%" preserveAspectRatio="none" aria-hidden="true">
+        <path d="M20 150C70 120 80 60 130 70s60 70 110 50 60-80 140-90" fill="none" stroke="var(--c-ink3)" stroke-width="1.2" stroke-dasharray="3 3" vector-effect="non-scaling-stroke"/>
+        <path class="hdr" d="M20 150L78 104 130 70 196 118 240 120 300 62 380 30" fill="none" stroke="var(--c-accent)" stroke-width="2" vector-effect="non-scaling-stroke"/></svg>
+      <div class="toolbar" style="position:absolute;left:10px;top:10px;border:1px solid var(--c-line);border-radius:6px;padding:3px">
+        <span class="tb on" data-item="edit.trim" data-tip="Trim: drag either end of the track"><svg><use href="#i-edit"/></svg></span>
+        <span class="tb" data-act="edit.split"><svg><use href="#i-split"/></svg></span>
+        <span class="tb" data-item="edit.snap" data-tip="Snap to roads"><svg><use href="#i-road"/></svg></span>
+        <span class="sep"></span>
+        <span class="tb" data-act="view.fit"><svg><use href="#i-fit"/></svg></span>
+      </div>
+    </div></div>
+    <div class="pane r"><div class="panehead">Inspector</div>
+      <div class="insec" data-item="edit.simplify"><div class="h"><svg><use href="#i-simplify"/></svg>Simplify</div><div class="c">
+        <div class="row"><label>Tolerance</label><span class="val">10 m</span></div>
+        <div class="trk"><i style="width:36%"></i><b style="left:36%"></b></div>
+        <div class="row"><label>Points</label><span class="val">38 204 → 1 912</span></div>
+        <div class="row"><label>Distance</label><span class="val">−0.3%</span></div>
+        <p class="hint w">Climb is not shown yet: the engine reports it for the whole track, and this needs it for the selection.</p>
+      </div></div>
+      <div class="insec"><div class="h">Moving time</div><div class="c">
+        <div class="row" data-item="edit.moving-time"><label>Estimate</label><span class="val">5 h 12</span></div>
+      </div></div>
+    </div>
+  </div>
+  <div class="statusbar"><b>Simplifying — 61%</b><div class="meterbar"><i class="hdr" style="width:61%"></i></div>
+    <span class="tb" data-item="edit.cancel" data-act="edit.stop" style="padding:0 6px"><svg><use href="#i-stop"/></svg></span>
+    <span class="grow"></span><span>38 204 points</span></div>
+</div>
+<figcaption><b>Edit, while a simplify runs.</b> The dashed line is the track as recorded, the solid one what the
+tolerance leaves. The status bar says what is running and stops it.</figcaption>
+</figure>
+<h3>What a person can do here</h3>
+<div data-items-of="edit"></div>
+<h3>Simplify, in full</h3>
+<div class="tw"><table>
+<thead><tr><th>Control</th><th>Widget</th><th>Range</th><th>Default</th><th>Changes</th></tr></thead>
+<tbody>
+<tr><td><b>Tolerance</b></td><td>slider, with the figure typed too</td><td>1 … 100 m, in steps a person would say</td><td>10 m</td><td><code>Track::simplify(tolerance)</code></td></tr>
+<tr><td><b>Keep the ends</b></td><td>checkbox</td><td>on / off</td><td>on</td><td>the first and last points are never removed</td></tr>
+</tbody></table></div>
+</section>
+<!-- example:end -->
+
+<!-- ════ CROSS-CUTTING ═══════════════════════════════════════════════════════════════════════════════════ -->
+<section id="cross" data-icon="d-cross" data-group="Cross-cutting" data-title="What every surface shares">
+<h2>What every surface shares</h2>
+<!-- GUIDE: the behaviour that belongs to no one surface, an <h3> each, and each ending in the rule a test can hold:
+     what happens while the program is working (progress, stopping, an edit made meanwhile); undo; documents and
+     projects (what is saved, what a reopened file must reproduce); settings (per person or per project, and where
+     they are kept); errors and refusals (what is said, and what the person can do next); the window at every size
+     and scale; the keyboard; accessibility. references/native.md lists what a native program has to settle. -->
+<!-- example:begin -->
+<h3>While it is working</h3>
+<p>Simplifying a day's ride takes two seconds and snapping one to roads will take longer. A run is never a mode: the
+map pans, every edit is accepted and supersedes the run in flight, and the status bar's stop puts the track back as
+it was.</p>
+<div data-items-of="frame"></div>
+<!-- example:end -->
+</section>
+
+<section id="walkthrough" data-icon="d-walk" data-group="Cross-cutting" data-title="A whole job, from nothing">
+<h2>A whole job, from nothing</h2>
+<!-- GUIDE: one real task end to end, as a numbered table of gestures: the surface, the gesture, what it sets, the
+     value in the real example. It is the proof that the surfaces above are enough, it finds the control nobody
+     drew, and it becomes one long scenario test once the product exists. Use a real job somebody did the hard way. -->
+<!-- example:begin -->
+<div class="tw"><table>
+<thead><tr><th class="num">#</th><th>Surface</th><th>The gesture</th><th>What it sets</th><th>The Galibier ride</th></tr></thead>
+<tbody>
+<tr><td class="num">1</td><td>Library</td><td>Drop the file on the window</td><td>a track</td><td>38 204 points, 114.2 km</td></tr>
+<tr><td class="num">2</td><td>Edit</td><td>Drag the start past the car park</td><td><code>Track::trim</code></td><td>−1.4 km</td></tr>
+<tr><td class="num">3</td><td>Edit</td><td>Simplify at 10 m</td><td><code>Track::simplify</code></td><td>1 912 points, −0.3%</td></tr>
+<tr><td class="num">4</td><td>—</td><td>Export as GPX</td><td>the file</td><td>written, and read back equal</td></tr>
+</tbody></table></div>
+<h3>What leaves the program</h3>
+<div data-items-of="export"></div>
+<!-- example:end -->
+</section>
+
+<!-- ════ BUILDING IT ═════════════════════════════════════════════════════════════════════════════════════ -->
+<section id="building" data-icon="d-build" data-group="Building it" data-title="How it is built and held">
+<h2>How it is built and held</h2>
+<!-- GUIDE: what makes the rest of the document checkable. An <h3> each:
+     · The chain a gesture travels, from the screen to what a person would notice, and the seam in the code at each
+       step where a test can enter or look (ol.flow).
+     · The instruments, cheapest first, and what each can and cannot see.
+     · What a scenario asserts: the outcome in the product, never the control's own state; and a guard first.
+     · The code's shape: a table of module, owns, never — with the never column held by a lint.
+     · Budgets in time (a frame, a gesture answered, work in flight, a wait that may not end) and rules in space
+       (the regions' order of giving way, as one pure function), each with the test that holds it.
+     · The order of work for one item: the outcome test first, naming the item; then the method; then the widget. -->
+<!-- example:begin -->
+<ol class="flow">
+<li><b>Gesture</b>a drag, a key or a drop, at a place on the screen</li>
+<li><b>Edit</b>the value the gesture becomes</li>
+<li><b>Apply</b>the track that edit produces, by a pure function</li>
+<li><b>Run</b>whatever reads every point, off the frame</li>
+<li><b>Land</b>the new track in, or the old one back with a reason</li>
+<li><b>Out</b>the map, the figures, the file</li>
+</ol>
+<p><b>A scenario enters at 1 and asserts at 6.</b> It finds a control by the name its tooltip says, and it ends in the
+track: its points, its length, what the exported file reads back as.</p>
+<!-- example:end -->
+</section>
+
+<section id="lessons" data-icon="d-lessons" data-group="Building it" data-title="Lessons">
+<h2>Lessons</h2>
+<!-- GUIDE: what the last version, the prototype or the nearest competitor got wrong, a row each: what reached a
+     person, why nothing caught it, and the rule it becomes here, linked to the section that states the rule. A fault
+     found while building this version goes to the commit that mends it; one that yields a rule comes here. Leave the
+     section out if there is nothing behind this product to learn from. -->
+</section>
+
+<!-- ════ REFERENCE ═══════════════════════════════════════════════════════════════════════════════════════ -->
+<section id="icons" data-icon="d-icons" data-group="Reference" data-title="Icons">
+<h2>Icons</h2>
+<!-- GUIDE: say the rules the icons keep (one grid, one stroke; an icon never carries a measurement). The gallery
+     is drawn from the <symbol>s at the top of this file. -->
+<div data-icons></div>
+</section>
+
+<section id="keys" data-icon="d-keys" data-group="Reference" data-title="Keys">
+<h2>Keys</h2>
+<!-- GUIDE: say where the keys come from (the tools these people already use, the platform's own for files) and the
+     rules they keep: one meaning in any one place, nothing fires in a text field, what is left alone on purpose. The
+     tables are drawn from the registry's "keys", which is also where every tooltip takes its key. -->
+<div data-keys></div>
+</section>
+
+<section id="inventory" data-icon="d-inventory" data-group="Tracking" data-title="Inventory">
+<h2>Inventory</h2>
+<p>Every interaction this document names, what it changes, what a person would notice, and what stands between it and
+existing. A row says <span class="st" data-b="built"><i class="dot"></i><span class="lbl">built</span></span> only when a test that names it holds its outcome.</p>
+<div id="view-inventory"></div>
+</section>
+
+<section id="roadmap" data-icon="d-roadmap" data-group="Tracking" data-title="Roadmap">
+<h2>Roadmap</h2>
+<p>Ordered by what can ship first: what nothing blocks, then what waits for work elsewhere, by how heavy that work is.</p>
+<div id="view-roadmap"></div>
+</section>
+
+<section id="history" data-icon="d-history" data-group="Tracking" data-title="History">
+<h2>History</h2>
+<p>Read from the repository: each revision of this file in which an item was added, changed state or was cut.</p>
+<div id="view-history"></div>
+</section>
+
+</main>
+</div>
+
+<div id="card" role="dialog" aria-label="Item"></div>
+
+<!-- ════ THE REGISTRY ════ the one place a state is written. An entry a line, so a change is a one-line diff.
+
+  areas  {"id", "name", "section"}              what the items are grouped by; "section" is the id of its section
+  work   {"id", "kind", "title", "needs", "state", "ref"}
+         what items wait for, outside this interface. kind: small | substantial | external | decision | research.
+         state: open | done.
+  keys   {"action", "label", "key", "where", "group", "item"}
+         every action with a key or a name: the tooltips, the tables and the product's keymap are this list.
+  items  {"id", "area", "title", "changes", "outcome", "state", "missing", "waits", "note", "section", "evidence"}
+         id        AREA.SLUG, lowercase, never reused and never renamed: tests carry it
+         title     the gesture, as its person would say it, verb first
+         changes   the field, the file or the state it edits
+         outcome   what a person would notice afterwards, in the product and not in the control: what a test asserts
+         state     built | partial | ready | waiting | cut
+         missing   for partial: what is not there, in a sentence
+         waits     for waiting: the ids of the work it waits for
+         note      anything else worth a line; for cut, why
+         evidence  written by `spec.py sync` from the tests that name the item: never typed
+-->
+<script type="application/json" id="spec-registry">
+{
+"meta": {"name": "Trackbench", "schema": 1, "evidence": {"roots": ["example/src", "example/tests"], "marker": "spec:"}, "scanned": {"date": "2026-03-02", "commit": "e000005"}, "verified": {"date": "2026-03-02", "commit": "e000005", "command": "cargo test"}},
+"areas": [
+{"id": "frame", "name": "The frame", "section": "cross"},
+{"id": "library", "name": "Library", "section": "s-library"},
+{"id": "edit", "name": "Edit", "section": "s-edit"},
+{"id": "export", "name": "Export", "section": "walkthrough"}
+],
+"work": [
+{"id": "engine.fit-writer", "kind": "small", "title": "A FIT writer", "needs": "The engine reads FIT and writes GPX only. The writer is the reader's table turned round.", "state": "open"},
+{"id": "engine.selection-climb", "kind": "small", "title": "Climb over a selection", "needs": "`Track::climb` takes the whole track; a range argument, and the same smoothing.", "state": "open"},
+{"id": "engine.map-matching", "kind": "substantial", "title": "Map matching", "needs": "A road graph and a matcher: a hidden Markov model over candidate segments is the usual one. Offline tiles decide how large.", "state": "open"},
+{"id": "research.stops", "kind": "research", "title": "What separates a stop from a slow climb", "needs": "A speed threshold reads a 4 km/h hairpin as a stop. Measure on recorded rides with known stops before any figure is shown as a time.", "state": "open"}
+],
+"keys": [
+{"action": "app.import", "label": "Import tracks", "key": "⌘O", "where": "everywhere", "group": "The program", "item": "library.import"},
+{"action": "app.export", "label": "Export the track", "key": "⌘E", "where": "everywhere", "group": "The program", "item": "export.gpx"},
+{"action": "edit.undo", "label": "Undo", "key": "⌘Z", "where": "everywhere", "group": "The program", "item": "frame.undo"},
+{"action": "edit.redo", "label": "Redo", "key": "⇧⌘Z", "where": "everywhere", "group": "The program", "item": "frame.undo"},
+{"action": "edit.stop", "label": "Stop what is running", "key": "Esc", "where": "while a run is in flight", "group": "The program", "item": "edit.cancel"},
+{"action": "view.library", "label": "Library", "key": "⌘1", "where": "everywhere", "group": "Moving around", "item": "frame.switch-surface"},
+{"action": "view.edit", "label": "Edit", "key": "⌘2", "where": "everywhere", "group": "Moving around", "item": "frame.switch-surface"},
+{"action": "view.fit", "label": "Fit the track to the view", "key": "F", "where": "Edit", "group": "Moving around"},
+{"action": "edit.split", "label": "Split at the point under the pointer", "key": "S", "where": "Edit", "group": "Editing", "item": "edit.split"}
+],
+"items": [
+{"id": "frame.switch-surface", "area": "frame", "title": "Go from the Library to Edit and back", "changes": "the surface shown", "outcome": "the track selected in the Library is the one Edit opens on, and the Library comes back with it still selected", "state": "built", "evidence": [{"file": "tests/frame.rs", "test": "a_surface_keeps_the_selection"}]},
+{"id": "frame.undo", "area": "frame", "title": "Undo and redo any edit", "changes": "the history", "outcome": "the track is point for point what it was before the edit, and redo makes it what the edit made it", "state": "built", "evidence": [{"file": "tests/edit.rs", "test": "every_edit_is_undone_exactly"}]},
+{"id": "library.import", "area": "library", "title": "Import tracks by dropping files on the window", "changes": "the library", "outcome": "each file is a track in the list with its distance, and a file that is not a track is named with why", "state": "built", "evidence": [{"file": "tests/library.rs", "test": "a_dropped_file_is_a_track"}, {"file": "tests/library.rs", "test": "a_file_that_is_no_track_says_why"}]},
+{"id": "library.find", "area": "library", "title": "Find a track by its name or its date", "changes": "the list's filter", "outcome": "the list holds the tracks that match and says how many do not", "state": "ready"},
+{"id": "edit.trim", "area": "edit", "title": "Trim a track by dragging its ends", "changes": "`Track::trim`", "outcome": "the track begins and ends where the ends were let go of, and its distance is what the figure said while dragging", "state": "built", "evidence": [{"file": "tests/edit.rs", "test": "a_trim_ends_where_it_was_dropped"}]},
+{"id": "edit.simplify", "area": "edit", "title": "Simplify a track, and see what it cost", "changes": "`Track::simplify`", "outcome": "the track has the points the figure promised, within the tolerance of the recorded one, and the cost shown is the cost measured", "state": "partial", "missing": "the cost is shown for distance and not for climb", "waits": ["engine.selection-climb"], "evidence": [{"file": "tests/edit.rs", "test": "a_simplify_costs_what_it_says"}]},
+{"id": "edit.split", "area": "edit", "title": "Split a track at a point", "changes": "`Track::split`", "outcome": "two tracks in the library whose points together are the original's", "state": "ready"},
+{"id": "edit.cancel", "area": "edit", "title": "Stop a run, and get the track back", "changes": "the run in flight", "outcome": "the track is the one from before the run, and the status bar says the run was stopped", "state": "built", "evidence": [{"file": "tests/run.rs", "test": "a_stopped_run_puts_the_track_back"}]},
+{"id": "edit.snap", "area": "edit", "title": "Snap a track to roads", "changes": "the track's points", "outcome": "every point lies on a road the ride could have taken, and the distance moved is shown", "state": "waiting", "waits": ["engine.map-matching"]},
+{"id": "edit.moving-time", "area": "edit", "title": "Read the moving time", "changes": "nothing", "outcome": "a time that agrees with a stopwatch to within a minute an hour", "state": "waiting", "waits": ["research.stops"]},
+{"id": "export.gpx", "area": "export", "title": "Export the edited track as GPX", "changes": "a file", "outcome": "the file read back is the track on screen, point for point", "state": "built", "evidence": [{"file": "tests/export.rs", "test": "an_exported_track_reads_back_equal"}]},
+{"id": "export.fit", "area": "export", "title": "Export as FIT", "changes": "a file", "outcome": "a head unit loads the file and shows the same course", "state": "waiting", "waits": ["engine.fit-writer"]},
+{"id": "library.offline-maps", "area": "library", "title": "Keep map tiles for a region offline", "changes": "a tile store", "outcome": "the map draws with the network off", "state": "cut", "note": "the tile licence forbids bulk download; the map says so when it is offline"}
+]
+}
+</script>
+
+<!-- ════ THE HISTORY ════ written by `spec.py sync` from the repository's own log: never typed. ══════════ -->
+<script type="application/json" id="spec-history">
+{
+"through": null,
+"revisions": [
+{"date": "2026-01-12", "commit": "e000001", "subject": "the specification: two surfaces and thirteen interactions", "changes": [["frame.switch-surface", null, "ready"], ["frame.undo", null, "ready"], ["library.import", null, "ready"], ["library.find", null, "ready"], ["edit.trim", null, "ready"], ["edit.simplify", null, "waiting"], ["edit.split", null, "ready"], ["edit.cancel", null, "ready"], ["edit.snap", null, "waiting"], ["export.gpx", null, "ready"], ["library.offline-maps", null, "waiting"]]},
+{"date": "2026-01-26", "commit": "e000002", "subject": "the frame, the library and an import", "changes": [["frame.switch-surface", "ready", "built"], ["library.import", "ready", "built"]]},
+{"date": "2026-02-09", "commit": "e000003", "subject": "trim and undo; moving time asked for, and a question first", "changes": [["edit.trim", "ready", "built"], ["frame.undo", "ready", "built"], ["edit.moving-time", null, "waiting"], ["export.fit", null, "waiting"]]},
+{"date": "2026-02-20", "commit": "e000004", "subject": "a run that reports and stops; simplify with its distance", "changes": [["edit.cancel", "ready", "built"], ["edit.simplify", "waiting", "partial"]]},
+{"date": "2026-03-02", "commit": "e000005", "subject": "export, read back equal; offline tiles cut", "changes": [["export.gpx", "ready", "built"], ["library.offline-maps", "waiting", "cut"]]}
+]
+}
+</script>
+
+<script>
+/* The views. Everything a reader sees about state is computed here from the two blocks above, so a state is
+   written once: the inventory, the roadmap, the lists under each surface, the badges and counts in the prose,
+   the look of a bound control in a mockup, the rail's figures and the chart. */
+(() => {
+"use strict";
+const $ = (s, r = document) => r.querySelector(s);
+const $$ = (s, r = document) => [...r.querySelectorAll(s)];
+function h(tag, attrs, ...kids) {
+  const el = document.createElement(tag);
+  for (const [k, v] of Object.entries(attrs || {})) {
+    if (v === false || v == null) continue;
+    if (k === "class") el.className = v;
+    else if (k === "text") el.textContent = v;
+    else if (k.startsWith("on")) el.addEventListener(k.slice(2), v);
+    else el.setAttribute(k, v === true ? "" : v);
+  }
+  for (const kid of kids.flat(3)) if (kid != null && kid !== false) el.append(kid);
+  return el;
+}
+/* A string from the registry: `code` between backticks, and nothing else is markup. */
+function rich(text) {
+  const out = [];
+  String(text == null ? "" : text).split("`").forEach((part, i) => { if (part) out.push(i % 2 ? h("code", { text: part }) : part); });
+  return out;
+}
+function read(id, fallback) {
+  try { return JSON.parse($("#" + id).textContent); } catch (e) { console.error("cannot read #" + id, e); return fallback; }
+}
+
+/* ── the data ─────────────────────────────────────────────────────────────────────────────────────── */
+const reg = Object.assign({ meta: {}, areas: [], work: [], keys: [], items: [] }, read("spec-registry", {}));
+const hist = Object.assign({ revisions: [] }, read("spec-history", {}));
+const areas = new Map(reg.areas.map((a) => [a.id, a]));
+const work = new Map(reg.work.map((w) => [w.id, w]));
+const items = new Map(reg.items.map((i) => [i.id, i]));
+const acts = new Map(reg.keys.map((k) => [k.action, k]));
+const KINDS = ["small", "substantial", "external", "decision", "research"];
+const BUCKETS = ["built", "partial", "ready", "wait-small", "wait-substantial", "wait-external", "wait-decision", "wait-research", "cut"];
+const LABEL = { built: "built", partial: "partly", ready: "ready", cut: "cut", "wait-small": "waits · small",
+  "wait-substantial": "waits · substantial", "wait-external": "waits · outside", "wait-decision": "waits · a decision",
+  "wait-research": "waits · research" };
+const MEANS = { built: "it exists, and a test that names it holds its outcome", partial: "part of it exists and is held; the row says what is missing",
+  ready: "not built, and nothing stands in the way but the work", "wait-small": "waits for work elsewhere that is additive and well defined",
+  "wait-substantial": "waits for real engineering elsewhere", "wait-external": "waits for a dependency outside the project",
+  "wait-decision": "somebody has to decide first", "wait-research": "a measurement has to come first", cut: "taken out of scope, with why" };
+const openWaits = (it) => (it.waits || []).map((id) => work.get(id)).filter((w) => w && w.state !== "done");
+/* What a reader is shown for an item: its state, and for a waiting one the heaviest thing it waits for. */
+function bucket(it) {
+  if (it.state !== "waiting") return it.state;
+  const worst = Math.max(-1, ...openWaits(it).map((w) => KINDS.indexOf(w.kind)));
+  return worst < 0 ? "ready" : "wait-" + KINDS[worst];
+}
+const badge = (b) => h("span", { class: "st", "data-b": b, title: MEANS[b] || "" }, h("i", { class: "dot" }), h("span", { class: "lbl", text: LABEL[b] || b }));
+function tally(list) {
+  const c = { scope: 0 };
+  for (const it of list) { const b = bucket(it); c[b] = (c[b] || 0) + 1; if (b !== "cut") c.scope++; }
+  return c;
+}
+function bar(c, thin) {
+  const el = h("div", { class: "bar" + (thin ? " thin" : ""), role: "img",
+    "aria-label": BUCKETS.filter((b) => c[b]).map((b) => c[b] + " " + LABEL[b]).join(", ") || "nothing yet" });
+  for (const b of BUCKETS) if (c[b] && b !== "cut") el.append(h("i", { "data-b": b, style: "flex:" + c[b], title: c[b] + " " + LABEL[b] }));
+  return el;
+}
+const inArea = (id) => reg.items.filter((it) => it.area === id);
+const all = tally(reg.items);
+const pct = (n, d) => (d ? Math.round((100 * n) / d) : 0);
+/* Why an item is not built yet, in a phrase. */
+function why(it) {
+  if (it.state === "partial") return it.missing || "";
+  if (it.state === "cut") return it.note || "";
+  const w = openWaits(it);
+  return w.length ? "for " + w.map((x) => x.title).join("; ") : "";
+}
+
+/* ── an icon lit on an HDR display: a fill over it, cut to the shape of its own <symbol>. The layer is shown only while the
+   page is lit; the caller sizes the box it sits in. `swatch` names the custom property: --hdr-white for four times,
+   --hdr-white-10 for ten. */
+function iconLayer(sy, swatch) {
+  const own = sy.getAttributeNames().filter((n) => n !== "id" && n !== "viewBox")
+    .map((n) => n + '="' + sy.getAttribute(n).replace(/currentColor/g, "#fff") + '"').join(" ");
+  const shape = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="' + (sy.getAttribute("viewBox") || "0 0 24 24") + '" ' + own + ">"
+    + sy.innerHTML.replace(/<title>.*?<\/title>/g, "").replace(/currentColor/g, "#fff") + "</svg>";
+  const layer = h("span", { class: "hdr-layer", "aria-hidden": "true", style: "--hdr:var(" + swatch + ")" });
+  layer.style.setProperty("--m", 'url("data:image/svg+xml,' + encodeURIComponent(shape) + '")');
+  return layer;
+}
+
+/* ── a word lit on an HDR display: a fill over it, masked to the word as a canvas draws it in the word's own
+   face. One line only. Called wherever words are drawn, and does nothing until the page is lit. */
+const wordMasks = new Map();
+function lightWords(scope) {
+  if (!document.documentElement.classList.contains("hdr-on")) return;
+  for (const el of $$('.hdr-text, .st:not([data-b="cut"]) .lbl, main > section > h1, main > section > h2', scope || document)) {
+    if (el.dataset.lit) continue;
+    const r = el.getBoundingClientRect();
+    if (!r.width || !r.height) continue;
+    const cs = getComputedStyle(el), dpr = window.devicePixelRatio || 1, text = el.innerText;
+    /* one line only: a canvas does not wrap, so a headline that wraps at this width stays as it was */
+    const line = parseFloat(cs.lineHeight);
+    if (el.matches("h1, h2") && line && r.height > line * 1.5) continue;
+    const font = cs.fontStyle + " " + cs.fontWeight + " " + cs.fontSize + " " + cs.fontFamily;
+    const key = [text, font, cs.letterSpacing, r.width.toFixed(2), r.height.toFixed(2), dpr].join("|");
+    let url = wordMasks.get(key);
+    if (!url) {
+      const canvas = document.createElement("canvas");
+      canvas.width = Math.max(1, Math.round(r.width * dpr));
+      canvas.height = Math.max(1, Math.round(r.height * dpr));
+      const ctx = canvas.getContext("2d");
+      ctx.scale(canvas.width / r.width, canvas.height / r.height);
+      ctx.font = font;
+      if ("letterSpacing" in ctx) ctx.letterSpacing = cs.letterSpacing === "normal" ? "0px" : cs.letterSpacing;
+      ctx.fillStyle = "#fff";
+      const m = ctx.measureText(text), up = m.fontBoundingBoxAscent, down = m.fontBoundingBoxDescent;
+      ctx.fillText(text, 0, (r.height - up - down) / 2 + up);
+      url = canvas.toDataURL();
+      wordMasks.set(key, url);
+    }
+    const layer = h("span", { class: "hdr-word", "aria-hidden": "true" });
+    layer.style.setProperty("--m", 'url("' + url + '")');
+    layer.style.setProperty("--mw", r.width.toFixed(2) + "px");
+    layer.style.setProperty("--mh", r.height.toFixed(2) + "px");
+    el.append(layer);
+    el.dataset.lit = "1";
+  }
+}
+
+/* ── shared chrome: a <template> taken wherever data-use names it ─────────────────────────────────── */
+for (const slot of $$("[data-use]")) {
+  const t = document.getElementById(slot.dataset.use);
+  if (!t || !t.content) { slot.textContent = "no template " + slot.dataset.use; slot.classList.add("bad"); continue; }
+  slot.append(t.content.cloneNode(true));
+  const parts = (s) => (s || "").split(/[\s,]+/).filter(Boolean);
+  for (const p of parts(slot.dataset.on)) for (const el of $$('[data-part="' + p + '"]', slot)) el.classList.add("on");
+  for (const p of parts(slot.dataset.off)) for (const el of $$('[data-part="' + p + '"]', slot)) el.classList.add("off");
+  for (const [k, v] of Object.entries(slot.dataset)) {
+    if (k.length > 3 && k.startsWith("set")) for (const el of $$('[data-slot="' + k.slice(3).toLowerCase() + '"]', slot)) el.textContent = v;
+  }
+}
+
+/* ── a control in a mockup takes its name and key from its action, and its look from its item ──────── */
+for (const el of $$("[data-act]")) {
+  const a = acts.get(el.dataset.act);
+  if (!a) { el.classList.add("bad"); el.dataset.tip = "no action " + el.dataset.act + " in the key table"; continue; }
+  if (!el.dataset.tip) el.dataset.tip = a.label;
+  if (a.key && !el.dataset.key) el.dataset.key = a.key;
+  if (a.item && !el.dataset.item) el.dataset.item = a.item;
+}
+for (const el of $$("[data-item]")) {
+  const it = items.get(el.dataset.item);
+  if (!it) { el.classList.add("bad"); el.dataset.tip = "no item " + el.dataset.item + " in the registry"; continue; }
+  el.dataset.b = bucket(it);
+  if (!el.dataset.tip) el.dataset.tip = it.title;
+  if (el.tabIndex < 0) el.tabIndex = 0;
+  el.addEventListener("click", (e) => { e.stopPropagation(); card(it); });
+  el.addEventListener("keydown", (e) => { if (e.key === "Enter") card(it); });
+}
+for (const el of $$("[data-badge]")) {
+  const it = items.get(el.dataset.badge);
+  el.replaceChildren(it ? badge(bucket(it)) : "no item " + el.dataset.badge);
+}
+/* A figure in the prose: data-count="built", "scope", "ready"… or "built@AREA". Never a typed number. */
+for (const el of $$("[data-count]")) {
+  const [what, area] = el.dataset.count.split("@");
+  const c = area ? tally(inArea(area)) : all;
+  const n = what === "waiting" ? BUCKETS.filter((b) => b.startsWith("wait")).reduce((s, b) => s + (c[b] || 0), 0) : c[what] || 0;
+  el.textContent = String(n);
+}
+
+/* ── the rail: every section, and beside a surface how much of it is built ────────────────────────── */
+(() => {
+  const nav = $("#rail-nav");
+  let group = null;
+  for (const s of $$("main > section[id]")) {
+    if ((s.dataset.group || "") !== group) { group = s.dataset.group || ""; if (group) nav.append(h("h4", { text: group })); }
+    const title = s.dataset.title || ($("h2", s) || $("h1", s) || {}).textContent || s.id;
+    const icon = document.createElementNS("http://www.w3.org/2000/svg", "svg"), use = document.createElementNS("http://www.w3.org/2000/svg", "use");
+    use.setAttribute("href", "#" + (s.dataset.icon && document.getElementById(s.dataset.icon) ? s.dataset.icon : "d-surface"));
+    icon.append(use);
+    const a = h("a", { href: "#" + s.id }, icon, h("span", { text: title }));
+    if (s.dataset.area) { const c = tally(inArea(s.dataset.area)); if (c.scope) a.append(h("span", { class: "n", text: (c.built || 0) + "/" + c.scope })); }
+    nav.append(a);
+  }
+  $("#rail-meter").append(h("div", {}, h("b", { text: (all.built || 0) + " / " + all.scope }), " built"), bar(all, true));
+  if ("IntersectionObserver" in window) {
+    const links = new Map($$("a", nav).map((a) => [a.getAttribute("href").slice(1), a]));
+    const seen = new Set();
+    const io = new IntersectionObserver((es) => {
+      for (const e of es) (e.isIntersecting ? seen.add(e.target.id) : seen.delete(e.target.id));
+      const first = $$("main > section[id]").find((s) => seen.has(s.id));
+      for (const [id, a] of links) a.classList.toggle("here", !!first && first.id === id);
+    }, { rootMargin: "-10% 0px -60% 0px" });
+    for (const s of $$("main > section[id]")) io.observe(s);
+  }
+})();
+
+/* ── the rail's own icons, in the links and on the switches: white at four times ──────────────────────────── */
+for (const svg of $$(".rail svg:has(> use)")) {
+  const sy = document.querySelector(svg.firstElementChild.getAttribute("href") || "#-");
+  if (!sy || svg.parentElement.classList.contains("ico")) continue;
+  const box = h("span", { class: "ico", style: "--s:14px" });
+  svg.replaceWith(box);
+  box.append(svg, iconLayer(sy, "--hdr-white"));
+}
+
+/* ── where it stands ──────────────────────────────────────────────────────────────────────────────── */
+(() => {
+  const root = $("#view-progress");
+  if (!root) return;
+  if (!reg.items.length) { root.append(h("p", { class: "empty", text: "No items yet. The registry at the end of this file is where they go." })); return; }
+  const left = h("div", {},
+    h("div", { class: "fig" }, h("span", { class: "hdr-text", text: pct(all.built || 0, all.scope) + "%" }), h("small", { text: (all.built || 0) + " of " + all.scope + " built" })),
+    bar(all),
+    h("div", { class: "tally" }, BUCKETS.filter((b) => all[b]).map((b) => h("span", {}, h("b", { text: all[b] }), LABEL[b]))));
+  const right = h("div", { class: "areas" }, reg.areas.map((a) => {
+    const c = tally(inArea(a.id));
+    return h("a", { href: "#" + (a.section || "inventory"), title: "Open " + a.name }, h("span", { text: a.name }), bar(c, true),
+      h("span", { class: "n", text: (c.built || 0) + " / " + c.scope }));
+  }));
+  root.append(h("div", { class: "stand" }, left, right));
+  const m = reg.meta || {}, last = hist.revisions[hist.revisions.length - 1];
+  const stamp = h("div", { class: "stamp" });
+  if (m.scanned) stamp.append(h("span", { text: "tests read for evidence " + m.scanned.date + (m.scanned.commit ? " at " + m.scanned.commit : "") }));
+  if (m.verified) stamp.append(h("span", { text: "tests last seen passing " + m.verified.date + (m.verified.commit ? " at " + m.verified.commit : "") }));
+  else stamp.append(h("span", { class: "late", text: "the tests have not been run through spec.py verify" }));
+  if (last) stamp.append(h("span", { text: "last change " + last.date }));
+  root.append(stamp);
+})();
+
+/* ── the list under a surface: its area's items, never typed twice ────────────────────────────────── */
+for (const slot of $$("[data-items-of]")) {
+  const list = inArea(slot.dataset.itemsOf);
+  if (!list.length) { slot.append(h("p", { class: "empty", text: "No items in " + slot.dataset.itemsOf + " yet." })); continue; }
+  slot.append(h("ul", { class: "ilist" }, list.map((it) => h("li", {}, badge(bucket(it)),
+    h("span", {}, h("a", { href: "#item-" + it.id }, rich(it.title)), why(it) ? h("span", { class: "why" }, " — ", rich(why(it))) : null)))));
+}
+
+/* ── the inventory ────────────────────────────────────────────────────────────────────────────────── */
+const inv = { q: "", on: new Set(), area: "", open: new Set() };
+function facts(it) {
+  const dl = h("dl", { class: "facts" });
+  const row = (k, v) => { if (v != null && v !== "" && !(Array.isArray(v) && !v.length)) dl.append(h("dt", { text: k }), h("dd", {}, v)); };
+  row("Changes", rich(it.changes));
+  row("Outcome", rich(it.outcome));
+  row("Missing", it.state === "partial" ? rich(it.missing) : null);
+  row("Waits for", (it.waits || []).length ? h("ul", {}, it.waits.map((id) => { const w = work.get(id);
+    return h("li", {}, w ? [h("b", { text: w.title }), " — " + w.kind + (w.state === "done" ? ", done" : "")] : "unknown work " + id); })) : null);
+  row("Note", rich(it.note));
+  const ev = it.evidence || [];
+  if (it.state === "built" || it.state === "partial" || ev.length) {
+    row("Held by", ev.length ? h("ul", {}, ev.map((e) => h("li", {}, h("code", { text: e.test || "(a test)" }), " ", h("span", { class: "quiet", text: e.file || "" }))))
+      : h("span", { class: "none", text: "no test names this item" }));
+  }
+  const moves = [];
+  for (const r of hist.revisions) for (const [id, from, to] of r.changes) if (id === it.id) moves.push(r.date + "  " + (from ? from + " → " + to : "added, " + to) + (r.commit ? "  " + r.commit : ""));
+  row("History", moves.length ? h("ul", {}, moves.map((m) => h("li", { class: "quiet", text: m }))) : null);
+  return dl;
+}
+function drawInventory() {
+  const root = $("#view-inventory");
+  if (!root) return;
+  if (!reg.items.length) { root.replaceChildren(h("p", { class: "empty", text: "No items yet." })); return; }
+  const q = inv.q.trim().toLowerCase();
+  const order = new Map(reg.areas.map((a, i) => [a.id, i]));
+  const place = (it) => (order.has(it.area) ? order.get(it.area) : reg.areas.length);
+  const shown = reg.items.filter((it) => (!inv.on.size || inv.on.has(bucket(it))) && (!inv.area || it.area === inv.area)
+    && (!q || [it.id, it.title, it.changes, it.outcome, it.missing, it.note].join(" ").toLowerCase().includes(q)))
+    .map((it, i) => [it, i]).sort((a, b) => place(a[0]) - place(b[0]) || a[1] - b[1]).map((p) => p[0]);
+  const body = h("tbody");
+  let area = null;
+  for (const it of shown) {
+    if (it.area !== area) { area = it.area; body.append(h("tr", { class: "group" }, h("td", { colspan: 3, text: (areas.get(area) || { name: area }).name }))); }
+    const b = bucket(it), open = inv.open.has(it.id);
+    body.append(h("tr", { class: "item", id: "item-" + it.id, tabindex: 0, "aria-expanded": String(open),
+      onclick: () => { open ? inv.open.delete(it.id) : inv.open.add(it.id); drawInventory(); },
+      onkeydown: (e) => { if (e.key === "Enter") e.currentTarget.click(); } },
+      h("td", {}, h("code", { text: it.id })), h("td", { class: "t" }, rich(it.title)), h("td", { class: "why" }, badge(b), rich(why(it)))));
+    if (open) body.append(h("tr", { class: "more" }, h("td", { colspan: 3 }, facts(it))));
+  }
+  const table = h("div", { class: "tw" }, h("table", { class: "inv" },
+    h("thead", {}, h("tr", {}, h("th", { text: "Item" }), h("th", { text: "Interaction" }), h("th", { text: "State, and what stands in the way" }))), body));
+  const count = h("span", { class: "count", text: shown.length + " of " + reg.items.length });
+  if (root.dataset.drawn) { $(".tw", root).replaceWith(table); $(".count", root).replaceWith(count); lightWords(root); return; }
+  root.dataset.drawn = "1";
+  const search = h("input", { type: "search", placeholder: "Find an interaction", "aria-label": "Find an interaction",
+    oninput: (e) => { inv.q = e.target.value; drawInventory(); } });
+  const chips = BUCKETS.filter((b) => all[b]).map((b) => h("button", { class: "chip", type: "button", "data-b": b, "aria-pressed": "false", title: MEANS[b],
+    onclick: (e) => { inv.on.has(b) ? inv.on.delete(b) : inv.on.add(b); e.currentTarget.setAttribute("aria-pressed", String(inv.on.has(b))); drawInventory(); } },
+    LABEL[b], h("span", { class: "n", text: all[b] })));
+  const pick = h("select", { "aria-label": "Area", onchange: (e) => { inv.area = e.target.value; drawInventory(); } },
+    h("option", { value: "", text: "Every area" }), reg.areas.map((a) => h("option", { value: a.id, text: a.name })));
+  root.append(h("div", { class: "filters" }, search, pick, chips, count), table);
+  lightWords(root);
+}
+drawInventory();
+/* A link to #item-ID opens that row, whatever the filters were. */
+function reveal() {
+  const id = decodeURIComponent(location.hash.slice(1));
+  if (id.startsWith("item-") && items.has(id.slice(5))) {
+    inv.q = ""; inv.on.clear(); inv.area = ""; inv.open.add(id.slice(5));
+    const root = $("#view-inventory");
+    if (root && root.dataset.drawn) { $("input", root).value = ""; $("select", root).value = ""; for (const c of $$(".chip", root)) c.setAttribute("aria-pressed", "false"); }
+    drawInventory();
+    const row = document.getElementById(id);
+    if (row) { row.scrollIntoView({ block: "center" }); row.classList.add("flash"); }
+    return;
+  }
+  const target = id && document.getElementById(id);
+  const fold = target && target.closest("details.fold");
+  if (fold && !fold.open) { fold.open = true; target.scrollIntoView(); }
+}
+addEventListener("hashchange", reveal);
+
+/* ── the roadmap: what is ready, then what each piece of work elsewhere would unblock ─────────────── */
+(() => {
+  const root = $("#view-roadmap");
+  if (!root) return;
+  if (!reg.items.length) { root.append(h("p", { class: "empty", text: "No items yet." })); return; }
+  const link = (it) => h("a", { href: "#item-" + it.id }, rich(it.title));
+  const ready = reg.items.filter((it) => bucket(it) === "ready"), partial = reg.items.filter((it) => it.state === "partial");
+  root.append(h("h3", { text: "Ready: nothing blocks these" }));
+  root.append(ready.length ? h("ul", { class: "ilist" }, ready.map((it) => h("li", {}, badge("ready"), h("span", {}, link(it),
+    h("span", { class: "why", text: " — " + (areas.get(it.area) || { name: it.area }).name })))))
+    : h("p", { class: "empty", text: "Nothing is ready and unbuilt: everything left waits for something below." }));
+  if (partial.length) root.append(h("h3", { text: "Partly built: what each still lacks" }), h("ul", { class: "ilist" },
+    partial.map((it) => h("li", {}, badge("partial"), h("span", {}, link(it), h("span", { class: "why" }, " — ", rich(it.missing)))))));
+  const NAMES = { small: "Waits for small, well-defined work", substantial: "Waits for substantial work", external: "Waits for something outside the project",
+    decision: "Waits for a decision", research: "Research: a measurement has to come first" };
+  for (const kind of KINDS) {
+    const open = reg.work.filter((w) => w.kind === kind && w.state !== "done");
+    if (!open.length) continue;
+    root.append(h("h3", { text: NAMES[kind] }));
+    for (const w of open) {
+      const unb = reg.items.filter((it) => (it.waits || []).includes(w.id) && it.state !== "built" && it.state !== "cut");
+      root.append(h("div", { class: "work", id: "work-" + w.id }, h("h5", {}, rich(w.title), badge("wait-" + kind), h("code", { text: w.id })),
+        h("p", {}, rich(w.needs)), w.ref ? h("p", {}, h("a", { href: w.ref, text: w.ref })) : null,
+        h("div", { class: "unb" }, unb.length ? ["Unblocks " + unb.length + ": ", unb.map((it, i) => [i ? "; " : "", link(it)])] : "Nothing waits for this any more.")));
+    }
+  }
+  const done = reg.work.filter((w) => w.state === "done"), cut = reg.items.filter((it) => it.state === "cut");
+  if (done.length) root.append(h("h3", { text: "Work that is done" }), h("ul", {}, done.map((w) => h("li", {}, rich(w.title), " ", h("code", { text: w.id })))));
+  if (cut.length) root.append(h("h3", { text: "Cut" }), h("ul", { class: "ilist" }, cut.map((it) => h("li", {}, badge("cut"),
+    h("span", {}, link(it), h("span", { class: "why" }, " — ", rich(it.note)))))));
+})();
+
+/* ── the history: scope and built over time, and what each revision changed ───────────────────────── */
+(() => {
+  const root = $("#view-history");
+  if (!root) return;
+  const revs = hist.revisions;
+  if (!revs.length) { root.append(h("p", { class: "empty", text: "No history yet: spec.py sync reads it from the repository's log." })); return; }
+  const state = new Map(), series = [];
+  const step = (r) => { for (const [id, , to] of r.changes) (to === "removed" ? state.delete(id) : state.set(id, to)); };
+  for (const r of revs) {
+    step(r);
+    let scope = 0, built = 0, part = 0;
+    for (const s of state.values()) { if (s !== "cut") scope++; if (s === "built") built++; if (s === "partial") part++; }
+    series.push({ r, scope, built, part, t: Date.parse(r.date) });
+  }
+  const W = 720, H = 210, L = 34, R = 26, T = 12, B = 26;
+  const t0 = series[0].t, t1 = series[series.length - 1].t, flat = !(t1 > t0);
+  const top = Math.max(4, Math.ceil(Math.max(...series.map((p) => p.scope)) / 4) * 4);
+  const SPAN = (W - L - R) * 0.95;
+  const x = (p, i) => L + SPAN * (flat ? (series.length > 1 ? i / (series.length - 1) : 0.5) : (p.t - t0) / (t1 - t0));
+  const y = (n) => T + (H - T - B) * (1 - n / top);
+  const line = (f) => series.map((p, i) => (i ? "H" + x(p, i).toFixed(1) + "V" + y(f(p)).toFixed(1) : "M" + x(p, i).toFixed(1) + " " + y(f(p)).toFixed(1))).join("") + "H" + (W - R);
+  const NS = "http://www.w3.org/2000/svg";
+  const s = (tag, attrs, text) => { const el = document.createElementNS(NS, tag); for (const k in attrs) el.setAttribute(k, attrs[k]); if (text != null) el.textContent = text; return el; };
+  const svg = s("svg", { viewBox: "0 0 " + W + " " + H, role: "img", "aria-label": "Items in scope and items built, over time" });
+  for (const n of [0, top / 2, top]) { svg.append(s("line", { class: "grid", x1: L, x2: W - R, y1: y(n), y2: y(n) }), s("text", { x: L - 6, y: y(n) + 3, "text-anchor": "end" }, String(n))); }
+  svg.append(s("path", { class: "fill", d: line((p) => p.built) + "V" + y(0) + "H" + x(series[0], 0).toFixed(1) + "Z" }));
+  svg.append(s("path", { class: "scope", d: line((p) => p.scope) }), s("path", { class: "part", d: line((p) => p.built + p.part) }), s("path", { class: "done hdr", d: line((p) => p.built) }));
+  series.forEach((p, i) => { const c = s("circle", { class: "hdr", cx: x(p, i), cy: y(p.built), r: 2.6 }); c.append(s("title", {}, p.r.date + ": " + p.built + " of " + p.scope + " built")); svg.append(c); });
+  const last = series[series.length - 1];
+  svg.append(s("text", { x: L, y: H - 8 }, series[0].r.date), s("text", { x: x(last, series.length - 1), y: H - 8, "text-anchor": "end" }, last.r.date));
+  svg.append(s("text", { x: W - R + 4, y: y(last.built) + 3 }, String(last.built)), s("text", { x: W - R + 4, y: y(last.scope) + 3 }, String(last.scope)));
+  root.append(h("div", { class: "chart" }, svg), h("div", { class: "legend" },
+    h("div", {}, h("span", { class: "keyline scope" }), "in scope"), h("div", {}, h("span", { class: "keyline part" }), "built or partly"), h("div", {}, h("span", { class: "keyline" }), "built")));
+  const title = (id) => (items.has(id) ? items.get(id).title : id);
+  const delta = (r) => {
+    const n = { built: 0, added: 0, cut: 0, other: 0 };
+    for (const [, from, to] of r.changes) (to === "built" ? n.built++ : from == null ? n.added++ : to === "cut" || to === "removed" ? n.cut++ : n.other++);
+    return [n.built && "+" + n.built + " built", n.added && n.added + " added", n.cut && n.cut + " cut", n.other && n.other + " moved"].filter(Boolean).join(" · ");
+  };
+  root.append(h("h3", { text: "Revisions" }));
+  for (const r of [...revs].reverse()) {
+    root.append(h("details", { class: "rev" }, h("summary", {}, h("span", { class: "d", text: r.date }), h("span", { class: "h", text: r.commit ? String(r.commit).slice(0, 7) : "this one" }),
+      h("span", { text: r.subject || "" }), h("span", { class: "delta", text: delta(r) })),
+      h("ul", {}, r.changes.map(([id, from, to]) => h("li", {}, items.has(id) ? h("a", { href: "#item-" + id }, rich(title(id))) : h("code", { text: id }),
+        " — " + (from == null ? "added, " + to : from + " → " + to))))));
+  }
+})();
+
+/* ── keys and icons, as the vocabularies they are ─────────────────────────────────────────────────── */
+for (const slot of $$("[data-keys]")) {
+  const only = slot.dataset.keys, groups = new Map();
+  for (const k of reg.keys) if (!only || k.group === only) { if (!groups.has(k.group || "")) groups.set(k.group || "", []); groups.get(k.group || "").push(k); }
+  if (!groups.size) { slot.append(h("p", { class: "empty", text: "No keys yet: they are the registry's \"keys\"." })); continue; }
+  for (const [g, list] of groups) {
+    if (g) slot.append(h("h3", { text: g }));
+    slot.append(h("div", { class: "tw" }, h("table", {}, h("thead", {}, h("tr", {}, h("th", { style: "width:17%", text: "Key" }), h("th", { text: "Does" }), h("th", { style: "width:26%", text: "Where" }))),
+      h("tbody", {}, list.map((k) => h("tr", {}, h("td", {}, k.key ? h("kbd", { text: k.key }) : h("span", { class: "quiet", text: "by name" })),
+        h("td", {}, rich(k.label), k.item && items.has(k.item) && bucket(items.get(k.item)) !== "built" ? [" ", badge(bucket(items.get(k.item)))] : null), h("td", { text: k.where || "" })))))));
+  }
+}
+for (const slot of $$("[data-icons]")) {
+  const syms = $$('symbol[id^="i-"]');
+  if (!syms.length) { slot.append(h("p", { class: "empty", text: "No icons yet: each is a <symbol> at the top of this file." })); continue; }
+  const grid = h("div", { class: "icons" });
+  for (const sy of syms) {
+    const svg = document.createElementNS("http://www.w3.org/2000/svg", "svg"), use = document.createElementNS("http://www.w3.org/2000/svg", "use");
+    use.setAttribute("href", "#" + sy.id); svg.append(use);
+    const layer = iconLayer(sy, "--hdr-white-10");
+    grid.append(h("div", {}, h("span", { class: "ico" }, svg, layer), h("span", { text: ($("title", sy) || {}).textContent || sy.id.slice(2) }), h("code", { text: sy.id.slice(2) })));
+  }
+  slot.append(grid, h("p", { class: "quiet", text: syms.length + " icons." }));
+}
+
+/* ── an item's card ───────────────────────────────────────────────────────────────────────────────── */
+const cardEl = $("#card");
+function card(it) {
+  const a = areas.get(it.area);
+  cardEl.replaceChildren(h("button", { class: "x", type: "button", "aria-label": "Close", onclick: () => cardEl.classList.remove("on"), text: "✕" }),
+    h("h5", {}, rich(it.title)), h("p", {}, badge(bucket(it)), " ", h("code", { text: it.id })), facts(it),
+    h("div", { class: "go" }, h("a", { href: "#item-" + it.id, text: "In the inventory" }), a && a.section ? h("a", { href: "#" + a.section, text: "Where it is specified" }) : null));
+  cardEl.classList.add("on");
+  lightWords(cardEl);
+}
+addEventListener("keydown", (e) => { if (e.key === "Escape") cardEl.classList.remove("on"); });
+document.addEventListener("click", (e) => { if (cardEl.classList.contains("on") && !cardEl.contains(e.target)) cardEl.classList.remove("on"); });
+
+/* ── tooltips: the words, the key drawn as a key, and for a bound control its state ───────────────── */
+(() => {
+  const tip = h("div", { class: "tip", role: "tooltip" });
+  document.body.append(tip);
+  let at = null;
+  function show(el) {
+    at = el;
+    tip.replaceChildren(el.dataset.tip);
+    if (el.dataset.key) tip.append(h("kbd", { text: el.dataset.key }));
+    const it = el.dataset.item && items.get(el.dataset.item);
+    if (it && it.state !== "built") tip.append(h("small", { text: LABEL[bucket(it)] + (why(it) ? " — " + why(it).replace(/`/g, "") : "") }));
+    tip.style.left = tip.style.top = "0px";
+    tip.classList.add("on");
+    const r = el.getBoundingClientRect(), t = tip.getBoundingClientRect(), w = document.documentElement.clientWidth, vh = window.innerHeight;
+    const above = r.bottom + t.height + 10 > vh && r.top - t.height - 8 >= 0;
+    tip.style.left = Math.min(Math.max(r.left + r.width / 2 - t.width / 2, 8), w - t.width - 8) + "px";
+    tip.style.top = (above ? r.top - t.height - 8 : r.bottom + 8) + "px";
+  }
+  const hide = () => { at = null; tip.classList.remove("on"); };
+  document.addEventListener("pointerover", (e) => { const el = e.target.closest && e.target.closest("[data-tip]"); if (el && el !== at) show(el); else if (!el && at) hide(); });
+  document.addEventListener("pointerout", (e) => { if (at && !at.contains(e.relatedTarget)) hide(); });
+  document.addEventListener("focusin", (e) => { const el = e.target.closest && e.target.closest("[data-tip]"); if (el) show(el); });
+  document.addEventListener("focusout", hide);
+  addEventListener("scroll", hide, { passive: true, capture: true });
+})();
+
+/* ── folds, the rail's two switches, and a mockup beside the build ────────────────────────────────── */
+(() => {
+  const folds = () => $$("details.fold");
+  for (const d of folds()) {
+    const words = d.textContent.trim().split(/\s+/).length - ($("summary", d) || d).textContent.trim().split(/\s+/).length;
+    const sum = $("summary", d);
+    if (sum && !$(".fold-size", sum)) sum.append(h("span", { class: "fold-size", text: words.toLocaleString("en") + " words · " + Math.max(1, Math.round(words / 230)) + " min" }));
+  }
+  let shut = [];
+  addEventListener("beforeprint", () => { shut = folds().filter((d) => !d.open); shut.forEach((d) => (d.open = true)); });
+  addEventListener("afterprint", () => shut.forEach((d) => (d.open = false)));
+  const fb = $("#tool-folds"), mb = $("#tool-marks");
+  if (fb) {
+    if (!folds().length) fb.hidden = true;
+    fb.addEventListener("click", () => { const open = !folds().every((d) => d.open); folds().forEach((d) => (d.open = open));
+      fb.setAttribute("aria-pressed", String(open)); $(".lab", fb).textContent = open ? "Fold every fold" : "Unfold every fold"; });
+  }
+  if (mb) mb.addEventListener("click", () => { const on = document.documentElement.classList.toggle("marks"); mb.setAttribute("aria-pressed", String(on)); });
+  /* The theme: as the system has it, or the reader's own, kept for the next visit where the browser will keep it. */
+  const tb = $("#tool-theme"), root = document.documentElement, THEMES = ["system", "light", "dark"];
+  if (tb) {
+    const say = () => { $(".lab", tb).textContent = "Theme: " + ({ light: "light", dark: "dark" }[root.dataset.theme] || "as the system"); };
+    say();
+    tb.addEventListener("click", () => {
+      const next = THEMES[(THEMES.indexOf(root.dataset.theme || "system") + 1) % 3];
+      if (next === "system") delete root.dataset.theme; else root.dataset.theme = next;
+      try { next === "system" ? localStorage.removeItem("spec-theme") : localStorage.setItem("spec-theme", next); } catch (e) {}
+      say();
+    });
+  }
+  /* HDR: lit only where the display can show it, which follows the window from one display to another, and
+     only while the reader leaves it on. A lit stroke or fill inside an <svg> gets a layer over the drawing, masked
+     to its own shape: the drawing has to fill its parent, and what is lit sits in no transformed group. */
+  const hb = $("#tool-hdr"), high = window.matchMedia ? matchMedia("(dynamic-range: high)") : null;
+  const soft = !!(window.CSS && CSS.supports("dynamic-range-limit", "constrained"));
+  const MODES = soft ? ["full", "soft", "off"] : ["full", "off"];
+  let mode = "full";
+  try { const kept = localStorage.getItem("spec-hdr"); if (MODES.includes(kept)) mode = kept; } catch (e) {}
+  const scheme = window.matchMedia ? matchMedia("(prefers-color-scheme: dark)") : null;
+  const light = () => {
+    const can = !!high && high.matches;
+    const dark = root.dataset.theme ? root.dataset.theme === "dark" : !!scheme && scheme.matches;
+    root.classList.toggle("hdr-on", can && dark && mode !== "off");
+    root.classList.toggle("hdr-soft", can && dark && mode === "soft");
+    root.classList.toggle("no-hdr", mode === "off" || !dark);
+    if (hb) {
+      hb.hidden = !can;
+      hb.disabled = !dark;
+      hb.setAttribute("aria-pressed", String(dark && mode !== "off"));
+      $(".lab", hb).textContent = dark ? "HDR: " + mode : "HDR: in the dark theme only";
+    }
+    lightWords();
+  };
+  if (high) high.addEventListener("change", light);
+  if (scheme) scheme.addEventListener("change", light);
+  new MutationObserver(light).observe(root, { attributes: true, attributeFilter: ["data-theme"] });
+  if (hb) hb.addEventListener("click", () => {
+    mode = MODES[(MODES.indexOf(mode) + 1) % MODES.length];
+    try { mode === "full" ? localStorage.removeItem("spec-hdr") : localStorage.setItem("spec-hdr", mode); } catch (e) {}
+    light();
+  });
+  light();
+  /* a zoom changes how many pixels a word has, and a narrower window can wrap a headline: draw the masks again */
+  let pending = 0;
+  addEventListener("resize", () => {
+    clearTimeout(pending);
+    pending = setTimeout(() => {
+      for (const el of $$("[data-lit]")) { for (const w of $$(".hdr-word", el)) w.remove(); delete el.dataset.lit; }
+      lightWords();
+    }, 150);
+  });
+  const SVG = "http://www.w3.org/2000/svg";
+  for (const svg of $$("main svg")) {
+    const lit = $$(".hdr", svg);
+    if (!lit.length || !svg.parentElement) continue;
+    const mask = document.createElementNS(SVG, "svg");
+    mask.setAttribute("xmlns", SVG);
+    for (const a of ["viewBox", "preserveAspectRatio"]) if (svg.hasAttribute(a)) mask.setAttribute(a, svg.getAttribute(a));
+    for (const el of lit) {
+      const cs = getComputedStyle(el), c = el.cloneNode(false);
+      for (const a of ["class", "style", "id"]) c.removeAttribute(a);
+      c.setAttribute("fill", cs.fill === "none" ? "none" : "#fff");
+      c.setAttribute("stroke", cs.stroke === "none" ? "none" : "#fff");
+      if (cs.stroke !== "none") {
+        c.setAttribute("stroke-width", cs.strokeWidth);
+        c.setAttribute("stroke-linecap", cs.strokeLinecap);
+        c.setAttribute("stroke-linejoin", cs.strokeLinejoin);
+        if (cs.strokeDasharray && cs.strokeDasharray !== "none") c.setAttribute("stroke-dasharray", cs.strokeDasharray);
+        if (cs.vectorEffect && cs.vectorEffect !== "none") c.setAttribute("vector-effect", cs.vectorEffect);
+      }
+      mask.append(c);
+    }
+    const layer = h("div", { class: "hdr-layer", "aria-hidden": "true" });
+    layer.style.setProperty("--m", 'url("data:image/svg+xml,' + encodeURIComponent(new XMLSerializer().serializeToString(mask)) + '")');
+    const tone = svg.closest("[data-hdr]");
+    if (tone && !svg.closest(".app")) layer.dataset.hdr = tone.dataset.hdr;
+    if (getComputedStyle(svg.parentElement).position === "static") svg.parentElement.style.position = "relative";
+    svg.after(layer);
+  }
+  for (const fig of $$("figure.mock[data-actual]")) {
+    const shot = h("div", { class: "actual", hidden: true }, h("img", { alt: "The build, as its tests render it", loading: "lazy" }),
+      h("p", { text: "the build: " + fig.dataset.actual + (fig.dataset.actualAt ? ", " + fig.dataset.actualAt : "") }));
+    const btn = h("button", { class: "tool", type: "button", "aria-pressed": "false", text: "Compare with the build",
+      onclick: () => { const img = $("img", shot); if (!img.src) img.src = fig.dataset.actual; shot.hidden = !shot.hidden; btn.setAttribute("aria-pressed", String(!shot.hidden)); } });
+    $("figcaption", fig) ? $("figcaption", fig).before(btn, shot) : fig.append(btn, shot);
+  }
+})();
+reveal();
+})();
+</script>
+</body>
+</html>
